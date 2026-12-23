@@ -1,0 +1,30 @@
+{
+  "Name": "Sonora",
+  "Category": "Sonora",
+  "Author": "Sonora contributors",
+  "Description": "Управление эфиром Sonora Live DSP",
+  "Icon": "static/icon.png",
+  "CategoryIcon": "static/icon.png",
+  "Version": "1.1.0",
+  "SDKVersion": 1,
+  "CodePathWin": "plugin/index.js",
+  "Nodejs": { "Version": "20" },
+  "OS": [{ "Platform": "windows", "MinimumVersion": "10" }],
+  "Software": { "MinimumVersion": "3.10.188.226" },
+  "Actions": [
+    {
+      "UUID": "com.renatsopos.sonora.toggle",
+      "Name": "Эфир",
+      "Icon": "static/icon.png",
+      "Tooltip": "Включить или остановить эфир Sonora",
+      "Controllers": ["Keypad"],
+      "UserTitleEnabled": true,
+      "SupportedInMultiActions": false,
+      "DisableAutomaticStates": true,
+      "States": [
+        { "Image": "static/off.png", "TitleAlignment": "bottom" },
+        { "Image": "static/live.png", "TitleAlignment": "bottom" }
+      ]
+    }
+  ]
+}

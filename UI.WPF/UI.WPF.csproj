@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>UI.WPF</RootNamespace>
+    <OutputType>WinExe</OutputType>
+    <AssemblyName>Sonora</AssemblyName>
+    <ApplicationIcon>../Assets/Sonora.ico</ApplicationIcon>
+    <UseWPF>true</UseWPF>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.WindowsDesktop.App.WindowsForms" />
+    <Resource Include="../Assets/Sonora.ico" Link="Assets/Sonora.ico" />
+    <InternalsVisibleTo Include="Tests" />
+    <ProjectReference Include="../Core.Audio/Core.Audio.csproj" />
+    <ProjectReference Include="../Core.Hardware/Core.Hardware.csproj" />
+    <ProjectReference Include="../Core.Graphics/Core.Graphics.csproj" />
+    <ProjectReference Include="../Core.VST/Core.VST.csproj" />
+    <Resource Include="../Assets/Fonts/*.ttf" Link="Assets/Fonts/%(Filename)%(Extension)" />
+    <Content Include="../LICENSE;../README.md;../THIRD_PARTY.md" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../Assets/Licenses/*" Link="Assets/Licenses/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../Assets/Drivers/VirtualAudio/README.md" Link="Assets/Drivers/VirtualAudio/README.md" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../Assets/Drivers/VirtualAudio/VBCABLE_Driver_Pack46.zip" Condition="Exists('../Assets/Drivers/VirtualAudio/VBCABLE_Driver_Pack46.zip')" Link="Assets/Drivers/VirtualAudio/VBCABLE_Driver_Pack46.zip" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="../Assets/Fonts/OFL.txt;../Core.VST/Vendor/LICENSE" Link="Assets/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../Assets/Drivers/VirtualAudio/VirtualMicBridge.msi" Condition="Exists('../Assets/Drivers/VirtualAudio/VirtualMicBridge.msi')" Link="Assets/Drivers/VirtualAudio/VirtualMicBridge.msi" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

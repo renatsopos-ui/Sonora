@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Core.Hardware</RootNamespace>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Tests" />
+    <PackageReference Include="NAudio.Wasapi" Version="2.2.1" />
+    <PackageReference Include="System.Management" Version="8.0.0" />
+  </ItemGroup>
+  <Target Name="PinBridge" BeforeTargets="GetAssemblyAttributes" Condition="Exists('../Assets/Drivers/VirtualAudio/VirtualMicBridge.msi')">
+    <GetFileHash Files="../Assets/Drivers/VirtualAudio/VirtualMicBridge.msi" Algorithm="SHA256">
+      <Output TaskParameter="Hash" PropertyName="BridgeHash" />
+    </GetFileHash>
+    <ItemGroup>
+      <AssemblyMetadata Include="BridgeSHA256" Value="$(BridgeHash)" />
+    </ItemGroup>
+  </Target>
+</Project>
