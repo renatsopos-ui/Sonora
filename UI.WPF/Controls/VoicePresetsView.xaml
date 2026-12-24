@@ -1,0 +1,110 @@
+<UserControl x:Class="UI.WPF.Controls.VoicePresetsView"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:c="clr-namespace:UI.WPF.Controls"
+ Foreground="{StaticResource Ink}" FontFamily="{StaticResource Mono}" FontSize="13">
+ <UserControl.Resources>
+  <Style x:Key="Metric" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+   <Setter Property="FontWeight" Value="Bold"/>
+   <Setter Property="FontSize" Value="15"/>
+   <Setter Property="Margin" Value="0,4,0,0"/>
+  </Style>
+  <Style x:Key="PresetIcon" TargetType="Path">
+   <Setter Property="Stroke" Value="{StaticResource Mint}"/>
+   <Setter Property="StrokeThickness" Value="1.5"/>
+   <Setter Property="StrokeLineJoin" Value="Round"/>
+   <Setter Property="StrokeStartLineCap" Value="Round"/>
+   <Setter Property="StrokeEndLineCap" Value="Round"/>
+   <Setter Property="Data" Value="M7 12 L7 6 Q7 1 12 1 Q17 1 17 6 L17 12 Z M7 12 L9 21 H15 L17 12 M12 21 V24 M10 4 V9 M14 4 V9 M4 10 V14 L8 17 M20 10 V14 L16 17"/>
+   <Style.Triggers>
+    <DataTrigger Binding="{Binding Microphone}" Value="SM7B">
+     <Setter Property="Stroke" Value="#8BB9FD"/>
+     <Setter Property="Data" Value="M5 4 H12 V16 H5 Q1 16 1 12 V8 Q1 4 5 4 M12 5 H21 V15 H12 M21 8 H23 V12 H21 M8 18 V19 Q8 21 11 21 H18 Q20 21 20 18 M14 21 V24"/>
+    </DataTrigger>
+    <DataTrigger Binding="{Binding Microphone}" Value="C800G">
+     <Setter Property="Stroke" Value="#C6A8FF"/>
+     <Setter Property="Data" Value="M7 11 V5 Q7 1 11 1 H13 Q17 1 17 5 V11 Z M8 11 V22 H16 V11 M12 22 V24 M10 4 V8 M14 4 V8 M17 13 H20 V20 H17 M20 14 H23 M20 17 H23 M20 20 H23"/>
+    </DataTrigger>
+    <DataTrigger Binding="{Binding Microphone}" Value="PodMic">
+     <Setter Property="Stroke" Value="#78DBEF"/>
+     <Setter Property="Data" Value="M5 4 Q2 4 2 7 V13 Q2 16 5 16 H16 Q19 16 19 13 V7 Q19 4 16 4 Z M7 4 V16 M10 4 V16 M19 8 H22 V12 H19 M4 18 Q4 21 7 21 H16 Q19 21 19 18 M11 21 V24"/>
+    </DataTrigger>
+    <DataTrigger Binding="{Binding OnlyLoud}" Value="True">
+     <Setter Property="Stroke" Value="#FFC47B"/>
+     <Setter Property="Data" Value="M2 14 V10 M7 19 V5 M12 23 V1 M17 18 V6 M22 15 V9"/>
+    </DataTrigger>
+   </Style.Triggers>
+  </Style>
+ </UserControl.Resources>
+ <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+  <Grid MinHeight="{Binding ViewportHeight, ElementName=Scroller}">
+   <Grid.ColumnDefinitions><ColumnDefinition Width="0.85*" MinWidth="248"/><ColumnDefinition Width="1.65*"/></Grid.ColumnDefinitions>
+   <Border Style="{StaticResource Panel}" Margin="0,0,12,12" Padding="12">
+    <DockPanel>
+     <TextBlock DockPanel.Dock="Top" Text="ВАРИАНТЫ ЗВУЧАНИЯ" Style="{StaticResource Small}" Margin="10,6,0,12"/>
+     <StackPanel DockPanel.Dock="Bottom" Margin="10,14,10,6">
+      <Border Height="1" Background="{StaticResource Line}" Margin="0,0,0,13"/>
+      <TextBlock Text="СЕЙЧАС" Style="{StaticResource Small}"/>
+      <TextBlock Text="{Binding CurrentVoice}" Margin="0,5,0,0" TextWrapping="Wrap" Foreground="{StaticResource Mint}" FontWeight="Bold"/>
+     </StackPanel>
+     <ListBox x:Name="Voices" ItemsSource="{Binding VoicePresets}" SelectedItem="{Binding SelectedVoice,Mode=TwoWay}"
+              Background="Transparent" BorderThickness="0" VerticalAlignment="Top"
+              ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Disabled"
+              AutomationProperties.Name="Варианты звучания">
+      <ListBox.ItemTemplate>
+       <DataTemplate>
+        <Grid MinHeight="44">
+         <Grid.ColumnDefinitions><ColumnDefinition Width="38"/><ColumnDefinition/></Grid.ColumnDefinitions>
+         <Path Style="{StaticResource PresetIcon}" Width="26" Height="27" HorizontalAlignment="Left" VerticalAlignment="Center"/>
+         <StackPanel Grid.Column="1" VerticalAlignment="Center">
+          <TextBlock Text="{Binding Name}" FontSize="14" Foreground="{StaticResource Ink}" FontWeight="Bold"/>
+          <TextBlock Text="{Binding Character}" Style="{StaticResource Small}" Margin="0,5,0,0"/>
+         </StackPanel>
+        </Grid>
+       </DataTemplate>
+      </ListBox.ItemTemplate>
+     </ListBox>
+    </DockPanel>
+   </Border>
+   <Border Grid.Column="1" Style="{StaticResource Panel}" Padding="20,17">
+    <Grid>
+     <Grid.RowDefinitions>
+      <RowDefinition Height="Auto"/><RowDefinition MinHeight="134"/><RowDefinition Height="Auto"/>
+     </Grid.RowDefinitions>
+     <StackPanel>
+      <DockPanel>
+       <TextBlock DockPanel.Dock="Right" Text="БЕЗ ШУМОПОДАВЛЕНИЯ" FontSize="11" Foreground="{StaticResource Mint}" Margin="8,0,0,0"/>
+       <TextBlock Text="{Binding SelectedVoice.Name}" FontSize="19" FontWeight="Bold" TextWrapping="Wrap"/>
+      </DockPanel>
+      <TextBlock Text="{Binding SelectedVoice.Description}" Foreground="{StaticResource Hint}" TextWrapping="Wrap" LineHeight="19" Margin="0,8,0,15"/>
+      <TextBlock Text="ТЕМБР   /   ЭМУЛЯЦИЯ И ЭКВАЛАЙЗЕР   /   дБ" Style="{StaticResource Small}" Margin="0,0,0,6"/>
+     </StackPanel>
+     <c:Plot Grid.Row="1" Kind="Voice" Preview="{Binding VoicePreview}" IsHitTestVisible="False"/>
+     <StackPanel Grid.Row="2">
+      <Border Margin="0,10,0,12" Padding="12,10" CornerRadius="7" Background="#10141A">
+       <UniformGrid Rows="1">
+        <StackPanel><TextBlock Text="Gain" Style="{StaticResource Small}"/>
+         <TextBlock Style="{StaticResource Metric}" Text="{Binding VoicePreview.Gain,StringFormat=+{0} dB}"/></StackPanel>
+        <StackPanel><TextBlock Text="Boost" Style="{StaticResource Small}"/>
+         <TextBlock Style="{StaticResource Metric}" Text="{Binding VoicePreview.Boost,StringFormat={}{0} %}"/></StackPanel>
+        <StackPanel><TextBlock Text="Компрессия" Style="{StaticResource Small}"/>
+         <TextBlock Style="{StaticResource Metric}" Text="{Binding VoicePreview.Ratio,StringFormat={}{0}:1}"/></StackPanel>
+        <StackPanel><TextBlock Text="Лимитер" Style="{StaticResource Small}"/>
+         <TextBlock Style="{StaticResource Metric}" Text="{Binding VoicePreview.Ceiling,StringFormat={}{0} dB}"/></StackPanel>
+       </UniformGrid>
+      </Border>
+      <CheckBox x:Name="LoudToggle" Content="Очень громкий" IsChecked="{Binding VeryLoud}"
+                IsEnabled="{Binding AllowLoudToggle}" FontWeight="Bold" Foreground="#FFC47B" Margin="0,0,0,6"/>
+      <TextBlock Text="{Binding LoudNote}" Style="{StaticResource Small}" TextWrapping="Wrap" LineHeight="16"/>
+      <DockPanel Margin="0,17,0,0">
+       <Button DockPanel.Dock="Right" x:Name="ApplyVoice" Content="{Binding ApplyLabel}" Width="146" Padding="10,12"
+               Style="{StaticResource Primary}" Margin="12,0,0,0" Command="{Binding Action}" CommandParameter="applyVoice"
+               IsEnabled="{Binding CanApplyVoice}" VerticalAlignment="Center"/>
+       <TextBlock Text="Кнопка «Применить» изменит звук и отключит гейт, Spectral NR, De-Hum и VST."
+                  Style="{StaticResource Small}" TextWrapping="Wrap" LineHeight="16"/>
+      </DockPanel>
+     </StackPanel>
+    </Grid>
+   </Border>
+  </Grid>
+ </ScrollViewer>
+</UserControl>

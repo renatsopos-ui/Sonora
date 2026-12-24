@@ -4,7 +4,7 @@
 
 [Русский](#ru) · [English](#en) · [MIT](LICENSE) · [Third-party notices](THIRD_PARTY.md)
 
-**1.1.1** · [Установщик Windows x64](https://github.com/renatsopos-ui/Sonora/releases/download/v1.1.1/Sonora-Setup-1.1.1-x64.exe) · [Портативная версия](https://github.com/renatsopos-ui/Sonora/releases/download/v1.1.1/Sonora-1.1.1-win-x64.zip) · [FIFINE Control Deck](https://github.com/renatsopos-ui/Sonora/releases/download/v1.1.1/Sonora-FIFINE-1.1.0.zip) · [SHA-256](https://github.com/renatsopos-ui/Sonora/releases/download/v1.1.1/SHA256SUMS-1.1.1.txt)
+**1.2.0** · [Установщик Windows x64](https://github.com/renatsopos-ui/Sonora/releases/download/v1.2.0/Sonora-Setup-1.2.0-x64.exe) · [Портативная версия](https://github.com/renatsopos-ui/Sonora/releases/download/v1.2.0/Sonora-1.2.0-win-x64.zip) · [FIFINE Control Deck](https://github.com/renatsopos-ui/Sonora/releases/download/v1.2.0/Sonora-FIFINE-1.1.0.zip) · [SHA-256](https://github.com/renatsopos-ui/Sonora/releases/download/v1.2.0/SHA256SUMS-1.2.0.txt)
 
 <a id="ru"></a>
 ## Русский
@@ -47,6 +47,24 @@ Sonora обрабатывает голос в реальном времени. �
 
 По умолчанию для потока запрашиваются 48 кГц и единичное цифровое усиление. Общая громкость Windows и формат системного устройства не меняются. Shared допускает пересчёт формата в Windows. Exclusive запрашивает у микрофона нативный PCM24 на 44,1 или 48 кГц. Если оборудование не поддерживает этот режим или занято, выберите Shared. Обе ветви вывода работают в Shared.
 
+### Пресеты
+
+Откройте **Пресеты** и выберите тембр. Справа появятся настройки усиления, компрессии и график линейной АЧХ. Просмотр не меняет звук. Нажмите **Применить**, чтобы переключить обработку. Кнопка работает и во время эфира.
+
+| Пресет | Характер звучания |
+| --- | --- |
+| Neumann U87 Ai | Детальная речь с лёгким акцентом на разборчивость |
+| Shure SM7B | Плотный голос с мягкими высокими частотами |
+| Sony C-800G | Открытый верх для вокала и речи |
+| RØDE PodMic | Выраженная середина и плотная компрессия |
+| Очень громкий | Усиление и компрессия без эмуляции, эквалайзера и деэссера |
+
+У каждой модели есть переключатель **Очень громкий**. Усиление составляет +30 дБ, Boost 180%, компрессия 6:1, лимитер −1 дБFS. Фоновый звук тоже усиливается. Перед применением уменьшите громкость наушников. При включённом мониторинге Sonora запросит подтверждение громкого режима.
+
+Все варианты отключают Spectral NR, гейт, De-Hum и обработку VST. Состав VST сохраняется. Sonora меняет порядок обработки, оставляя выбранные устройства, режим WASAPI, частоту, мониторинг, Mute и RGB без изменений. Тембры приблизительно воспроизводят характер микрофонов.
+
+**Вернуть свой звук** восстанавливает обработку и порядок модулей до первого пресета в серии. Копия хранится отдельно для каждого микрофона в файле `*.before-preset.json` рядом с профилем. Она доступна после перезапуска. Если отредактировать тембр вручную и затем применить новый пресет, Sonora сохранит изменённое звучание как новую точку возврата.
+
 ### Сброс одного раздела
 
 Кнопка **Сбросить раздел** находится слева от «Тест». Одно нажатие возвращает исходные значения на открытой вкладке и сохраняет их. Чтобы вернуть прежние значения, нажмите **Отменить сброс** там же до следующей правки или перехода на другую вкладку.
@@ -87,7 +105,7 @@ dotnet restore Sonora.sln --locked-mode
 dotnet build Sonora.sln -c Release --no-restore -warnaserror
 dotnet run --project Tests -c Release --no-build
 dotnet run --project UI.WPF -c Release --no-build
-dotnet publish UI.WPF -c Release -r win-x64 --self-contained true -o artifacts/Sonora-1.1.1-win-x64 -p:DebugType=None -p:DebugSymbols=false
+dotnet publish UI.WPF -c Release -r win-x64 --self-contained true -o artifacts/Sonora-1.2.0-win-x64 -p:DebugType=None -p:DebugSymbols=false
 ```
 
 Для создания установщика выполните `ISCC.exe build\Sonora.iss` из Inno Setup 6.7.3 после публикации. Шаблон проверки для GitHub Actions находится в `build/windows-ci.yml`. Чтобы включить его, поместите файл в `.github/workflows/`.
@@ -121,6 +139,8 @@ Closing the window keeps the audio engine running. Click the tray icon to restor
 Use the setup option or extract the FIFINE zip into `%APPDATA%\HotSpot\StreamDock\plugins`. Restart FIFINE Control Deck 3.10 and assign **Sonora → Эфир** to a free key. Keep Sonora 1.1.0 or later running. The action toggles Sonora's microphone processing and shows the current state. OBS broadcasting is controlled separately. Audio stays in Sonora. The plug-in uses the bundled FIFINE Node.js 20 runtime and a current-user named pipe.
 
 ### Processing and profiles
+
+In **Пресеты**, select a microphone voicing, optionally enable **Очень громкий** for extra gain, then click **Применить**. The fifth entry is a loud profile without microphone modeling. All nine variants bypass spectral denoising, the gate, hum removal and VST processing while retaining the rack. They preserve device selections, mute, monitoring, rate and lighting. Lower headphone volume before trying loud mode. **Вернуть свой звук** restores the original sound and module order from a per-input backup, including after a restart.
 
 Select **Сбросить раздел** beside **Тест** to restore the current tab's defaults. Click **Отменить сброс** in the same place before editing or leaving the tab to undo. Device selections, mute, startup and module order stay unchanged. Resetting VST clears the rack and scan results while keeping the files on disk. A monitoring or audio format change restarts a running stream. Reconnect VST effects after a sample rate change or undo the reset. **Сбросить весь профиль** in Settings resets the whole microphone profile after confirmation.
 

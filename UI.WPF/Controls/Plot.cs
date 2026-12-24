@@ -13,6 +13,9 @@ namespace UI.WPF.Controls;
 public sealed class Plot : FrameworkElement
 {
     public string Kind { get; set; } = "Wave";
+    public static readonly DependencyProperty PreviewProperty = DependencyProperty.Register(nameof(Preview),
+        typeof(Profile), typeof(Plot), new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender));
+    public Profile? Preview { get => (Profile?)GetValue(PreviewProperty); set => SetValue(PreviewProperty, value); }
     BandControl? selected;
     Point? cursor;
     static readonly Brush GridLine = new SolidColorBrush(Color.FromRgb(47, 54, 64));
@@ -25,7 +28,8 @@ public sealed class Plot : FrameworkElement
     double H => Math.Max(1, ActualHeight - 37);
     double X(double f) => 35 + W * Math.Log10(f / 20) / 3;
     double Hz(double x) => Math.Clamp(20 * Math.Pow(1000, (x - 35) / W), 20, 20000);
-    double Y(double db) => 12 + H * (0.5 - Math.Clamp(db, -24, 24) / 48);
+    int Range => Kind == "Voice" ? 12 : 24;
+    double Y(double db) => 12 + H * (0.5 - Math.Clamp(db, -Range, Range) / (2 * Range));
     double Db(double y) => Math.Clamp(48 * (0.5 - (y - 12) / H), -24, 24);
     BandControl[] Bands(MainViewModel vm) => Kind == "Eq" ? vm.Eq : vm.Custom;
 
@@ -79,16 +83,17 @@ public sealed class Plot : FrameworkElement
             Path(wave.Length - 1, i => new(i * ActualWidth / (wave.Length - 1), mid - wave[i] * mid), Aqua, 1.35);
             return;
         }
-        for (int i = -24; i <= 24; i += 12)
+        for (int i = -Range; i <= Range; i += Range / 2)
         {
             dc.DrawLine(grid, new(35, Y(i)), new(W + 35, Y(i))); Label(i.ToString(), 4, Y(i) - 7);
         }
-        foreach (double hz in new double[] { 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000 })
+        double[] ticks = ActualWidth < 500 ? [20, 100, 500, 2000, 10000, 20000] : [20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000];
+        foreach (double hz in ticks)
         {
             dc.DrawLine(grid, new(X(hz), 12), new(X(hz), H + 12));
             Label(hz < 1000 ? hz.ToString() : $"{hz / 1000}k", X(hz) - 9, H + 17);
         }
-        var p = vm.P;
+        var p = Preview ?? vm.P;
         const int steps = 340;
         double F(int i) => 20 * Math.Pow(1000, (double)i / steps);
         static double Level(Complex x) => 20 * Math.Log10(x.Magnitude + 1e-10);
@@ -102,6 +107,23 @@ public sealed class Plot : FrameworkElement
                 foreach (var c in coefficients) transfer *= c.Response(f, p.Rate);
                 return new(X(f), Y(sign * Level(1 - mix + mix * transfer)));
             }, color, 1.9);
+        }
+        if (Kind == "Voice")
+        {
+            var eq = p.Eq.Select(b => Biquad.Create(b, p.Rate)).ToArray();
+            var mic = Curves.Chain(p.Model).Select(b => Biquad.Create(b, p.Rate)).ToArray();
+            double mix = p.Bypassed.Contains(Stage.Modeling) ? 0 : p.Model.Mix / 100;
+            Path(steps, i =>
+            {
+                double f = F(i);
+                Complex transfer = 1;
+                foreach (var filter in mic) transfer *= filter.Response(f, p.Rate);
+                transfer = 1 - mix + mix * transfer;
+                if (!p.Bypassed.Contains(Stage.Equalizer))
+                    foreach (var filter in eq) transfer *= filter.Response(f, p.Rate);
+                return new(X(f), Y(Level(transfer)));
+            }, Aqua, 2, true);
+            return;
         }
         if (Kind == "Eq")
         {

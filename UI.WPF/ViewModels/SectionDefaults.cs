@@ -3,7 +3,7 @@ using Core.Hardware;
 
 namespace UI.WPF.ViewModels;
 
-internal enum Section { Studio, Equalizer, Dynamics, Plugins, Modeling, Settings }
+internal enum Section { Studio, Equalizer, Dynamics, Plugins, Modeling, Presets, Settings }
 
 internal static class SectionDefaults
 {

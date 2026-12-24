@@ -31,6 +31,7 @@ static partial class Program
         {
             Verify();
             VerifySectionDefaults();
+            VerifyVoices();
             if (args.Contains("--driver-check")) VerifyCable();
             if (Array.IndexOf(args, "--deck-check") is int index && index >= 0) VerifyDeck(args[index + 1]);
             if (args.Contains("--devices")) Endpoints();
@@ -250,7 +251,7 @@ static partial class Program
                 await VerifyResetButtons(window, vm);
                 await vm.Run("test");
                 await Task.Delay(750);
-                for (int i = 0; i < 6; i++)
+                for (int i = 0; i < vm.Menu.Length; i++)
                 {
                     vm.Page = i;
                     if (i == 4) await vm.Run("custom");
@@ -286,6 +287,7 @@ static partial class Program
                 Check(!second.IsVisible && !restored.Live, "Startup in tray without capture");
                 Check(restored.P.Boost == 158 && restored.Muted && restored.Lights == Lighting.Spectrum
                     && restored.Input?.Id == vm.Input?.Id && !restored.Overlay, "Restart preferences");
+                await VerifyVoiceButtons(second, restored, home);
                 second.Quit();
                 using var scene = new StudioScene(Microphone.Studio);
                 var sample = new Window { Width = 560, Height = 480, Content = scene.View, ShowInTaskbar = false };

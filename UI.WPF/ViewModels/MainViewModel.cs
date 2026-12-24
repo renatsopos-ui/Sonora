@@ -9,7 +9,7 @@ using Core.VST;
 
 namespace UI.WPF.ViewModels;
 
-public sealed class MainViewModel : Observable, IDisposable
+public sealed partial class MainViewModel : Observable, IDisposable
 {
     readonly IDialogs dialogs;
     readonly string root;
@@ -35,6 +35,7 @@ public sealed class MainViewModel : Observable, IDisposable
         new("\uE9E9","Динамика","Динамика и шумоподавление", "Вернуть параметры и переключатели очистки, гейта и компрессора."),
         new("\uE74C","VST-плагины","Цепочка VST", "Очистить цепочку VST и результаты поиска. Файлы останутся на диске."),
         new("\uE720","Эмуляция","Моделирование микрофона", "Вернуть исходную модель, убрать свою кривую и выключить Modeling."),
+        new("\uE8F1","Пресеты","Пресеты", "Вернуть свой звук до применения пресетов для этого микрофона."),
         new("\uE713","Настройки","Профили и настройки", "Вернуть 48 кГц, Shared и подсветку Rainbow. Устройства и автозапуск сохранятся.")
     ];
     public int Page
@@ -45,7 +46,8 @@ public sealed class MainViewModel : Observable, IDisposable
             if (value < 0 || value >= Menu.Length || page == value) return;
             page = value;
             ForgetReset();
-            Notify(); Notify(nameof(Caption)); Notify(nameof(ResetHint));
+            if (OnPresets) PreviewVoice(true);
+            Notify(); Notify(nameof(Caption)); NotifyReset(); Notify(nameof(CanReset));
         }
     }
     public string Caption => Menu[Page].Caption;
@@ -53,11 +55,11 @@ public sealed class MainViewModel : Observable, IDisposable
     sealed record ResetPoint(Profile Profile, bool Monitor, string[] Files, string? Selection,
         EffectRack.Suspension? Effects, Action? RestoreCamera);
     ResetPoint? undo;
-    public string ResetLabel => undo == null ? "Сбросить раздел" : "Отменить сброс";
+    public string ResetLabel => undo != null ? "Отменить сброс" : OnPresets ? "Вернуть свой звук" : "Сбросить раздел";
     public string ResetIcon => undo == null ? "\uE72C" : "\uE7A7";
     public string ResetHint => undo == null ? Menu[Page].ResetHint :
         "Вернуть значения до сброса. Отмена доступна до следующего изменения или перехода в другой раздел.";
-    public bool CanReset => Idle && ready;
+    public bool CanReset => Idle && ready && (!OnPresets || hasPreviousVoice);
     public Command Action { get; }
     public string Status { get => status; set { status = value; Notify(); } }
     public bool Overlay { get => overlay; set { overlay = value; Notify(); } }
@@ -208,7 +210,8 @@ public sealed class MainViewModel : Observable, IDisposable
         var section = (Section)Page;
         string title = Menu[Page].Title;
         var previous = undo;
-        var next = previous?.Profile ?? SectionDefaults.Reset(P, section, input?.Model);
+        var next = previous?.Profile ?? (section == Section.Presets ?
+            RestoreVoice() : SectionDefaults.Reset(P, section, input?.Model));
         bool nextMonitor = section == Section.Studio ? previous?.Monitor ?? false : monitor;
         bool rateChanged = next.Rate != P.Rate;
         bool restart = Live && (rateChanged || next.Exclusive != P.Exclusive || monitor != nextMonitor);
@@ -235,18 +238,27 @@ public sealed class MainViewModel : Observable, IDisposable
         }
         monitor = nextMonitor;
         P = next;
-        Rebuild();
+        Rebuild(section == Section.Presets);
         undo = checkpoint;
         NotifyReset();
         if (restart) await Start();
-        if (previous == null && rateChanged && P.Plugins.Count > 0)
+        if (section == Section.Presets)
+            Status = previous == null ? "Возвращён звук до применения пресетов" : "Пресет восстановлен";
+        else if (previous == null && rateChanged && P.Plugins.Count > 0)
             Status = "Частота сброшена. Подключите VST заново или отмените сброс.";
         else
             Status = previous == null ? $"{title} · исходные настройки восстановлены" : $"{title} · сброс отменён";
         SaveNow(false);
     }
 
-    void Update() { live?.Update(P); Changed?.Invoke(); ScheduleSave(); }
+    void Update(bool transition)
+    {
+        live?.Update(P, transition);
+        if (OnPresets) PreviewVoice();
+        Changed?.Invoke();
+        ScheduleSave();
+    }
+    void Update() => Update(false);
     void ResetBands()
     {
         Custom = P.Model.Custom.Select((_, i) => new BandControl(P.Model.Custom, i, Update)).ToArray();
@@ -257,7 +269,7 @@ public sealed class MainViewModel : Observable, IDisposable
         Plugins = P.Plugins.Select((_, i) => new PluginItem(this, i, Rack.At(i) != null)).ToArray();
         Notify(nameof(Plugins));
     }
-    void Rebuild()
+    void Rebuild(bool transition = false)
     {
         Dial D(string label, double min, double max, string unit, Func<double> read, Action<double> write) =>
             new(label, min, max, unit, read, x => { write(x); Update(); });
@@ -284,7 +296,7 @@ public sealed class MainViewModel : Observable, IDisposable
                 D("Release",1,2000,"мс",()=>P.Release,x=>P.Release=x),
                 D("Knee",0,24,"dB",()=>P.Knee,x=>P.Knee=x),
                 D("Make-up",-12,24,"dB",()=>P.Makeup,x=>P.Makeup=x)])];
-        ResetBands(); RefreshPlugins(); Notify(null); Update();
+        ResetBands(); RefreshPlugins(); Notify(null); Update(transition);
     }
 
     void Store(bool capturePlugins = true)
@@ -318,6 +330,7 @@ public sealed class MainViewModel : Observable, IDisposable
         catch { input = previous; throw; }
         ready = true;
         Rack.Dispose(); Rebuild();
+        if (OnPresets) PreviewVoice(true);
         Status = P.Plugins.Count == 0 ? "Профиль устройства загружен" : "Профиль загружен. Подключите доверенные VST вручную.";
     }
     async Task Refresh(bool initial, bool followDefault = false)
@@ -412,7 +425,7 @@ public sealed class MainViewModel : Observable, IDisposable
     public async Task Run(object? command)
     {
         if (busy || disposed) return;
-        busy = true; Notify(nameof(Idle)); Notify(nameof(CanReset));
+        busy = true; Notify(nameof(Idle)); Notify(nameof(CanReset)); Notify(nameof(CanApplyVoice));
         try
         {
             switch (command)
@@ -442,6 +455,7 @@ public sealed class MainViewModel : Observable, IDisposable
                         Status = P.Plugins.Count == 0 ? "Профиль импортирован" : "Данные VST импортированы. Подключите только доверенные плагины и пресеты.";
                     }
                     break;
+                case "applyVoice": ApplyVoice(); break;
                 case "resetSection": await ResetSection(); break;
                 case "reset":
                     if (dialogs.Confirm("Сбросить весь профиль этого микрофона, включая порядок модулей и цепочку VST? Эфир остановится."))
@@ -512,7 +526,7 @@ public sealed class MainViewModel : Observable, IDisposable
             if (command is "Install" or "Remove" or "Repair" or "refresh") DriverMessage = ex.Message;
             else Status = ex.Message;
         }
-        finally { busy = false; Notify(nameof(Idle)); Notify(nameof(CanReset)); }
+        finally { busy = false; Notify(nameof(Idle)); Notify(nameof(CanReset)); Notify(nameof(CanApplyVoice)); }
     }
     public void Dispose()
     {

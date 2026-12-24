@@ -12,7 +12,7 @@ public sealed class LiveEngine : IDisposable
     readonly ManualResetEvent stop = new(false);
     readonly Thread worker;
     readonly Routing route;
-    readonly Processor processor;
+    readonly LiveProcessor processor;
     readonly TaskCompletionSource started = new(TaskCreationOptions.RunContinuationsAsynchronously);
     int disposed;
     public volatile bool Muted;
@@ -21,14 +21,14 @@ public sealed class LiveEngine : IDisposable
     public Analyzer Analyzer { get; } = new();
     public string Format { get; private set; } = "";
     public Task Ready => started.Task;
-    public void Update(Profile profile) => processor.Update(profile);
+    public void Update(Profile profile, bool transition = false) => processor.Update(profile, transition);
 
     public LiveEngine(Routing routing, Profile p, IEffects? plugins)
     {
         if (routing.Rate != p.Rate || routing.Monitor != null && routing.Monitor == routing.Bridge)
             throw new ArgumentException("Проверьте частоту и устройства вывода");
         route = routing;
-        processor = new Processor(p, plugins);
+        processor = new LiveProcessor(p, plugins);
         worker = new Thread(Run) { IsBackground = true, Name = "Sonora WASAPI", Priority = ThreadPriority.AboveNormal };
         worker.SetApartmentState(ApartmentState.MTA);
         worker.Start();

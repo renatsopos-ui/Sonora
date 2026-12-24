@@ -85,13 +85,14 @@ static partial class Program
         string original = JsonSerializer.Serialize(vm.P);
         for (int page = 0; page < vm.Menu.Length; page++)
         {
+            if (page == (int)Section.Presets) continue;
             vm.Page = page;
             await Task.Delay(80);
             await Press();
             Check(vm.ResetLabel == "Отменить сброс", "Undo not available on " + vm.Caption + " · " + vm.Status);
             Check(vm.Muted && !vm.Live && vm.Input == oldInput && vm.Bridge == oldBridge, "Routing and mute");
             Check(vm.Monitor == (page != 0), "Studio monitoring isolation");
-            Check(vm.Rack.At(0) == (page is 3 or 5 ? null : fx), "VST isolation");
+            Check(vm.Rack.At(0) == (page is (int)Section.Plugins or (int)Section.Settings ? null : fx), "VST isolation");
             switch (page)
             {
                 case 0: Check(vm.Preamp[1].Value == 100, "Boost UI"); break;
@@ -99,7 +100,7 @@ static partial class Program
                 case 2: Check(vm.Dynamics[1].Controls[0].Value == -55, "Gate UI"); break;
                 case 3: Check(vm.Plugins.Length == 0 && vm.Files.Length == 0, "VST UI"); break;
                 case 4: Check(vm.Target == Target.SM7B && vm.Custom.Length == 0, "Model UI"); break;
-                case 5: Check(vm.Rate == 48000 && !vm.Exclusive && vm.Lights == Lighting.Rainbow, "Settings UI"); break;
+                case (int)Section.Settings: Check(vm.Rate == 48000 && !vm.Exclusive && vm.Lights == Lighting.Rainbow, "Settings UI"); break;
             }
             Check(JsonSerializer.Serialize(Presets.Read(vm.ProfilePath)) == JsonSerializer.Serialize(vm.P), "Reset persistence");
             if (page == 1) Capture(window, "section-reset");
@@ -132,7 +133,7 @@ static partial class Program
         vm.Page = 4;
         try { fx.Process(new float[1]); Check(false, "VST retained after committed reset"); }
         catch (ObjectDisposedException) { checks++; }
-        foreach (var page in new[] { 4, 5, 2, 0 })
+        foreach (var page in new[] { 4, (int)Section.Settings, 2, 0 })
         {
             vm.Page = page;
             await Press();
