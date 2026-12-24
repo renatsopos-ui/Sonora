@@ -4,7 +4,7 @@
 
 [Русский](#ru) · [English](#en) · [MIT](LICENSE) · [Third-party notices](THIRD_PARTY.md)
 
-**1.2.0** · [Установщик Windows x64](https://github.com/renatsopos-ui/Sonora/releases/download/v1.2.0/Sonora-Setup-1.2.0-x64.exe) · [Портативная версия](https://github.com/renatsopos-ui/Sonora/releases/download/v1.2.0/Sonora-1.2.0-win-x64.zip) · [FIFINE Control Deck](https://github.com/renatsopos-ui/Sonora/releases/download/v1.2.0/Sonora-FIFINE-1.1.0.zip) · [SHA-256](https://github.com/renatsopos-ui/Sonora/releases/download/v1.2.0/SHA256SUMS-1.2.0.txt)
+**1.3.0** · [Установщик Windows x64](https://github.com/renatsopos-ui/Sonora/releases/download/v1.3.0/Sonora-Setup-1.3.0-x64.exe) · [Портативная версия](https://github.com/renatsopos-ui/Sonora/releases/download/v1.3.0/Sonora-1.3.0-win-x64.zip) · [FIFINE Control Deck](https://github.com/renatsopos-ui/Sonora/releases/download/v1.3.0/Sonora-FIFINE-1.1.0.zip) · [SHA-256](https://github.com/renatsopos-ui/Sonora/releases/download/v1.3.0/SHA256SUMS-1.3.0.txt)
 
 <a id="ru"></a>
 ## Русский
@@ -53,11 +53,22 @@ Sonora обрабатывает голос в реальном времени. �
 
 | Пресет | Характер звучания |
 | --- | --- |
+| Союз 017 · AM8 | Тёплая близкая речь с контролем баса и ясными согласными |
+| Союз 017 · QuadCast 2 | Плотная середина, мягкий верх и более сильный деэссер |
 | Neumann U87 Ai | Детальная речь с лёгким акцентом на разборчивость |
 | Shure SM7B | Плотный голос с мягкими высокими частотами |
 | Sony C-800G | Открытый верх для вокала и речи |
 | RØDE PodMic | Выраженная середина и плотная компрессия |
 | Очень громкий | Усиление и компрессия без эмуляции, эквалайзера и деэссера |
+
+За ориентир для двух новых тембров взят [«Союз 017 Лампа»](https://soyuzmicrophones.com/017-series). У обоих вариантов общая модель с лёгкой асимметричной сатурацией. Коррекция, дистанция, усиление и динамика настроены отдельно для каждого входа. Sonora предлагает подходящий вариант, если распознала устройство и в профиле ещё нет активного пресета. Выбор другой карточки не переключает микрофон.
+
+| Микрофон | Как говорить | Срез баса | Усиление | Компрессор | Атака / отпускание | Деэссер до |
+| --- | --- | --- | --- | --- | --- | --- |
+| [FIFINE AM8](https://fifinemicrophone.com/products/fifine-ampligame-am8-microphone) | 8–12 см, в торец чуть под углом | Срез ниже 65 Гц | +12 дБ | −19 дБ, 2,6:1 | 12 / 135 мс | 5 дБ |
+| [HyperX QuadCast 2](https://hyperx.com/products/hyperx-quadcast-2-usb-microphone) | 15–20 см, с лицевой стороны, кардиоида | Срез ниже 72 Гц | +7 дБ | −20 дБ, 2,3:1 | 9 / 115 мс | 7 дБ |
+
+Начните с обычной громкости. Подстройте усиление на самом микрофоне так, чтобы пики громкой речи на индикаторе входа были примерно от −18 до −12 дБFS. Оба пресета используют мягкое колено компрессора 8 дБ, компенсацию +4 дБ и лимитер −1 дБFS. Эти значения служат отправной точкой для речи. Итоговый тембр зависит от голоса, комнаты и положения микрофона.
 
 У каждой модели есть переключатель **Очень громкий**. Усиление составляет +30 дБ, Boost 180%, компрессия 6:1, лимитер −1 дБFS. Фоновый звук тоже усиливается. Перед применением уменьшите громкость наушников. При включённом мониторинге Sonora запросит подтверждение громкого режима.
 
@@ -85,7 +96,7 @@ Sonora обрабатывает голос в реальном времени. �
 - Перетаскивайте карточки нижней цепочки за название. Переключатель отключает соответствующий модуль. Последний ограничитель пиков остаётся активным. Это sample-peak limiter, межсэмпловые пики не измеряются.
 - В эквалайзере перемещайте точки по частоте и усилению. Для каждой из 10 полос можно выбрать фильтр и Q. Спектр показывает FFT на 2048 отсчётах после обработки. Ручки реагируют на вертикальное движение, колесо, стрелки и Shift для точного шага.
 - Во вкладке динамики доступны подавление сетевого гула 50/60 Гц с гармониками, адаптивное спектральное подавление шума, деэссер, гейт и компрессор с мягким коленом. Включайте нужные блоки в цепочке. Spectral NR добавляет 256 отсчётов задержки, около 5,33 мс при 48 кГц.
-- Включите Modeling. Выберите коррекцию AM8, QuadCast, QuadCast 2 или Neutral и целевой тембр SM7B, PodMic, U87 Ai либо C-800G. Настройте дистанцию и долю обработанного сигнала. Flat, Bass Rolloff и Presence Boost относятся к SM7B. Low Cut относится к U87 Ai. «Своя кривая / сброс» копирует текущие полосы для редактирования, повторное нажатие возвращает заводскую кривую. Смена цели сбрасывает пользовательские полосы. Экспорт JSON сохраняет весь профиль.
+- Включите Modeling. Выберите коррекцию AM8, QuadCast, QuadCast 2 или Neutral и целевой тембр SM7B, PodMic, U87 Ai, C-800G или Soyuz017Tube. Настройте дистанцию и долю обработанного сигнала. Flat, Bass Rolloff и Presence Boost относятся к SM7B. Low Cut относится к U87 Ai. «Своя кривая / сброс» копирует текущие полосы для редактирования, повторное нажатие возвращает заводскую кривую. Смена цели сбрасывает пользовательские полосы. Экспорт JSON сохраняет весь профиль.
 - Модели используют приближённые кривые IIR и нелинейную сатурацию. График отражает линейную составляющую. Физические особенности капсюля, помещения и реальная диаграмма направленности не воспроизводятся. Подсветка меняется только в 3D-сцене. Для вращения удерживайте правую кнопку мыши, для масштаба используйте колесо.
 
 ### VST и профили
@@ -105,7 +116,7 @@ dotnet restore Sonora.sln --locked-mode
 dotnet build Sonora.sln -c Release --no-restore -warnaserror
 dotnet run --project Tests -c Release --no-build
 dotnet run --project UI.WPF -c Release --no-build
-dotnet publish UI.WPF -c Release -r win-x64 --self-contained true -o artifacts/Sonora-1.2.0-win-x64 -p:DebugType=None -p:DebugSymbols=false
+dotnet publish UI.WPF -c Release -r win-x64 --self-contained true -o artifacts/Sonora-1.3.0-win-x64 -p:DebugType=None -p:DebugSymbols=false
 ```
 
 Для создания установщика выполните `ISCC.exe build\Sonora.iss` из Inno Setup 6.7.3 после публикации. Шаблон проверки для GitHub Actions находится в `build/windows-ci.yml`. Чтобы включить его, поместите файл в `.github/workflows/`.
@@ -140,7 +151,9 @@ Use the setup option or extract the FIFINE zip into `%APPDATA%\HotSpot\StreamDoc
 
 ### Processing and profiles
 
-In **Пресеты**, select a microphone voicing, optionally enable **Очень громкий** for extra gain, then click **Применить**. The fifth entry is a loud profile without microphone modeling. All nine variants bypass spectral denoising, the gate, hum removal and VST processing while retaining the rack. They preserve device selections, mute, monitoring, rate and lighting. Lower headphone volume before trying loud mode. **Вернуть свой звук** restores the original sound and module order from a per-input backup, including after a restart.
+In **Пресеты**, select a microphone voicing, optionally enable **Очень громкий** for extra gain, then click **Применить**. The last entry is a loud profile without microphone modeling. All thirteen variants bypass spectral denoising, the gate, hum removal and VST processing while retaining the rack. They preserve device selections, mute, monitoring, rate and lighting. Lower headphone volume before trying loud mode. **Вернуть свой звук** restores the original sound and module order from a per-input backup, including after a restart.
+
+The two **Союз 017** presets take inspiration from the 017 TUBE. Each uses its own source compensation, EQ, gain, de-essing and compression. Start with normal gain. Speak slightly off-axis into the end of the FIFINE AM8 from 8–12 cm away. For HyperX QuadCast 2 select cardioid and speak into the front from 15–20 cm away.
 
 Select **Сбросить раздел** beside **Тест** to restore the current tab's defaults. Click **Отменить сброс** in the same place before editing or leaving the tab to undo. Device selections, mute, startup and module order stay unchanged. Resetting VST clears the rack and scan results while keeping the files on disk. A monitoring or audio format change restarts a running stream. Reconnect VST effects after a sample rate change or undo the reset. **Сбросить весь профиль** in Settings resets the whole microphone profile after confirmation.
 
@@ -148,7 +161,7 @@ Drag the bottom cards to reorder modules and toggle each one to bypass it. The f
 
 Dynamics include adaptive spectral noise reduction, 50/60 Hz harmonic rejection, de-essing, a gate and a soft-knee compressor. Spectral processing adds 256 samples of delay. End-to-end latency depends on the device, WASAPI period, virtual cable and plug-ins. The 10–15 ms goal requires a physical loopback measurement on the target setup.
 
-Enable Modeling to combine AM8 or QuadCast source compensation with SM7B, PodMic, U87 Ai or C-800G voicing, proximity, saturation and wet/dry mix. Curves are approximate tonal designs. The chart shows the linear response. Use **Своя кривая / сброс** to edit a copy of the target filters or reset them. Selecting another target clears the custom bands. RGB changes affect the 3D preview only. Right-drag to orbit and scroll to zoom.
+Enable Modeling to combine AM8 or QuadCast source compensation with SM7B, PodMic, U87 Ai, C-800G or Soyuz017Tube voicing, proximity, saturation and wet/dry mix. Curves are approximate tonal designs. The chart shows the linear response. Use **Своя кривая / сброс** to edit a copy of the target filters or reset them. Selecting another target clears the custom bands. RGB changes affect the 3D preview only. Right-drag to orbit and scroll to zoom.
 
 In **VST-плагины**, scan a dedicated x64 effects folder, select an effect and add it. Scanning lists candidate files without executing them. Use the GUI button for the native editor. The rack supports mono/stereo VST2 processReplacing and VST3 audio effects. The first compatible effect class is selected for multi-class modules. Plug-ins run in process and can crash the host. Load only trusted binaries and state data.
 

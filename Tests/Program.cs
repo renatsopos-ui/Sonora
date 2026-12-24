@@ -120,7 +120,8 @@ static partial class Program
             }
         }
         finally { File.Delete(file); }
-        Check(Devices.Recognize("HyperX QuadCast 2 S") == Microphone.QuadCast2, "QuadCast 2");
+        Check(Devices.Recognize("HyperX QuadCast 2") == Microphone.QuadCast2, "QuadCast 2");
+        Check(Devices.Recognize("HyperX QuadCast 2 S") == Microphone.QuadCast2, "QuadCast 2 S");
         Check(Devices.Recognize("FIFINE AM8") == Microphone.FifineAM8, "AM8");
         Check(Devices.Recognize("fifine Microphone VID_3142&PID_A010") == Microphone.FifineAM8, "AM8 USB");
         Check(Devices.Recognize("VID_3142&PID_0088") == Microphone.Studio, "Ambiguous vendor");

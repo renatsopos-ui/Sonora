@@ -13,6 +13,7 @@ static partial class Program
 {
     static void VerifyVoices()
     {
+        VerifySoyuz();
         double minGain = 100;
         foreach (var rate in new[] { 44100, 48000 })
         foreach (var source in Enum.GetValues<Source>())
@@ -31,8 +32,8 @@ static partial class Program
                 var p = voice.Build(input, loud);
                 p.Validate();
                 Check(p.Rate == rate && p.Exclusive && p.Lights == input.Lights && p.Plugins == input.Plugins, "Keep routing and rack");
-                Check(p.Model.Source == source && p.Model.Target == voice.Microphone && p.Model.Custom.Length == 0,
-                    "Use active microphone compensation");
+                Check(p.Model.Source == (voice.TunedFor ?? source) && p.Model.Target == voice.Microphone && p.Model.Custom.Length == 0,
+                    "Use intended microphone compensation");
                 Check(p.Bypassed.IsSupersetOf([Stage.Denoise, Stage.Hum, Stage.Gate, Stage.Vst]) && p.Reduction == 0,
                     "No suppression or gate");
                 Check(!p.Bypassed.Contains(Stage.Preamp) && !p.Bypassed.Contains(Stage.Compressor) && p.Ceiling == -1, "Loudness chain");
@@ -55,12 +56,12 @@ static partial class Program
                 dsp.Process(block);
                 Check(block.All(x => float.IsFinite(x) && Math.Abs(x) <= 0.891252), "Limiter at -1 dBFS");
             }
-            Check(variants.Count == 9 && JsonSerializer.Serialize(input) == original, "Nine independent sounds");
+            Check(variants.Count == 13 && JsonSerializer.Serialize(input) == original, "Thirteen independent sounds");
         }
         Console.WriteLine($"Quiet-input test · minimum gain in loud mode at 230 Hz {minGain:F1} dB");
         var flat = new Profile { Bypassed = Enum.GetValues<Stage>().ToHashSet() };
         var processor = new LiveProcessor(flat, null);
-        var next = VoicePreset.Catalog.Last().Build(flat, true);
+        var next = VoicePreset.Catalog.Single(x => x.OnlyLoud).Build(flat, true);
         float[] samples = new float[480];
         Array.Fill(samples, 0.001f);
         processor.Process(samples);
@@ -74,6 +75,39 @@ static partial class Program
         Check(samples[0] == 0, "One-sample switch");
     }
 
+    static void VerifySoyuz()
+    {
+        var target = Target.Soyuz017Tube;
+        Check(Curves.Saturate(0, target) == 0 &&
+            Math.Abs(Curves.Saturate(0.2, target) + Curves.Saturate(-0.2, target)) is > 0.005 and < 0.02,
+            "Asymmetric coloration with silent zero");
+        foreach (var rate in new[] { 44100, 48000 })
+        foreach (var source in new[] { Source.FifineAM8, Source.QuadCast2 })
+        {
+            var voice = VoicePreset.Catalog.Single(x => x.Microphone == target && x.TunedFor == source);
+            var p = voice.Build(new Profile { Rate = rate }, false);
+            Check(p.Model.Mix == 100 && p.Boost == 100 && p.DeEss > 0 && p.Knee >= 6, "Studio dynamics");
+            var chain = Curves.Chain(p.Model).Concat(p.Eq).ToArray();
+            double Db(double hz) => 20 * Math.Log10(Curves.Response(chain, rate, hz).Magnitude);
+            Console.WriteLine($"{source} · {rate} Hz · 30/140/360/3000/7400/12000 Hz · " +
+                string.Join(" / ", new[] { 30, 140, 360, 3000, 7400, 12000 }.Select(f => $"{Db(f):F1}")) + " dB");
+            Check(Db(30) < -10 && Db(140) is > 0 and < 3 && Db(360) < -0.5, "Rumble and low mids " + source);
+            Check(Db(3000) > 0 && Db(7400) < Db(12000) && Db(12000) < 3, "Presence and smooth highs " + source);
+
+            // Compare the UI's small-signal curve with the steady-state output of the full DSP chain.
+            foreach (int hz in new[] { 30, 140, 360, 3000, 7400, 12000 })
+            {
+                var samples = new float[rate / 5];
+                for (int i = 0; i < samples.Length; ++i)
+                    samples[i] = (float)(0.001 * Math.Sin(2 * Math.PI * hz * i / rate));
+                new Processor(p).Process(samples);
+                double rms = Math.Sqrt(samples.Skip(rate / 10).Average(x => (double)x * x));
+                double actual = 20 * Math.Log10(rms * Math.Sqrt(2) / 0.001) - p.Gain - p.Makeup;
+                Check(Math.Abs(actual - Db(hz)) < 0.05, $"DSP/preview agreement {source} {rate} Hz at {hz} Hz");
+            }
+        }
+    }
+
     static async Task VerifyVoiceButtons(MainWindow window, MainViewModel vm, string home)
     {
         window.ShowInTaskbar = false;
@@ -85,9 +119,14 @@ static partial class Program
         var apply = (Button)panel.FindName("ApplyVoice");
         var loud = (CheckBox)panel.FindName("LoudToggle");
         var back = (Button)window.FindName("SectionReset");
-        Check(panel.IsVisible && list.Items.Count == 5 && !back.IsEnabled, "Preset tab visible, no stale undo");
+        Check(panel.IsVisible && list.Items.Count == 7 && !back.IsEnabled, "Preset tab visible, no stale undo");
+        var detected = SectionDefaults.InputSource(vm.Input?.Model);
+        if (detected is Source.FifineAM8 or Source.QuadCast2)
+            Check(vm.SelectedVoice.TunedFor == detected && !vm.OtherMicrophone, "Suggest the connected microphone");
+        void Select(Target model, Source? source = null) =>
+            list.SelectedItem = vm.VoicePresets.Single(x => x.Microphone == model && x.TunedFor == source);
         var previous = JsonSerializer.Serialize(vm.P);
-        list.SelectedIndex = 1;
+        Select(Target.SM7B);
         loud.IsChecked = true;
         await Task.Delay(100);
         Check(vm.VeryLoud && vm.VoicePreview.Model.Target == Target.SM7B && vm.VoicePreview.Gain == 30, "Loud preview");
@@ -96,32 +135,51 @@ static partial class Program
         apply.Command.Execute(apply.CommandParameter);
         await Task.Delay(100);
         Check(vm.VoiceApplied && !apply.IsEnabled && back.IsEnabled && vm.P.Gain == 30, "Apply loud profile");
-        list.SelectedIndex = 4;
+        Select(Target.Neutral);
         await Task.Delay(70);
         Check(!loud.IsEnabled && loud.IsChecked == true && apply.IsEnabled, "Standalone loud preset");
         apply.Command.Execute(apply.CommandParameter);
         await Task.Delay(70);
         Check(vm.P.Model.Target == Target.Neutral && vm.P.Bypassed.Contains(Stage.Gate), "Dry loud output");
-        list.SelectedIndex = 2;
+        Select(Target.C800G);
         loud.IsChecked = false;
         apply.Command.Execute(apply.CommandParameter);
         await Task.Delay(100);
         Check(vm.P.Model.Target == Target.C800G && vm.P.Gain == 10 && vm.Muted && vm.Lights == Lighting.Spectrum, "Switch without changing local settings");
+        Select(Target.Soyuz017Tube, Source.FifineAM8);
+        await Task.Delay(70);
+        Check(vm.VoicePreview.Model.Source == Source.FifineAM8 && !vm.VeryLoud && vm.P.Model.Target == Target.C800G, "Preview AM8");
+        apply.Command.Execute(apply.CommandParameter);
+        await Task.Delay(100);
+        Check(vm.VoiceApplied && vm.CurrentVoice.Contains("AM8"), "AM8 voice active");
+        Capture(window, "soyuz-am8");
+        Select(Target.Soyuz017Tube, Source.QuadCast2);
+        await Task.Delay(70);
+        Check(vm.VoicePreview.Model.Source == Source.QuadCast2 && apply.IsEnabled &&
+            vm.OtherMicrophone == (detected is not (Source.QuadCast2 or Source.Neutral)), "Preview QuadCast 2 from AM8");
+        apply.Command.Execute(apply.CommandParameter);
+        await Task.Delay(100);
+        Check(vm.VoiceApplied && vm.CurrentVoice.Contains("QuadCast 2") && vm.Muted && !vm.Live, "QuadCast 2 voice active");
         window.Width = window.MinWidth;
         await Task.Delay(150);
         Capture(window, "preset-narrow");
         Check(apply.IsVisible && apply.ActualWidth >= 120, "Compact preset layout");
+        Select(Target.SM7B);
+        Check(detected == Source.Neutral || vm.VoicePreview.Model.Source == detected, "Resume physical mic correction");
+        Select(Target.Soyuz017Tube, Source.QuadCast2);
 
         vm.SaveNow();
         var third = new MainWindow(false, home) { ShowInTaskbar = false };
         var restart = (MainViewModel)third.DataContext;
         await restart.Initialize();
         restart.Page = (int)Section.Presets;
-        Check(restart.VoiceApplied && restart.SelectedVoice.Microphone == Target.C800G, "Active preset detected on restart");
+        Check(restart.VoiceApplied && restart.SelectedVoice.Microphone == Target.Soyuz017Tube &&
+            restart.SelectedVoice.TunedFor == Source.QuadCast2, "Active input-specific preset detected on restart");
         await restart.Run("resetSection");
         Check(JsonSerializer.Serialize(restart.P) == previous && restart.Muted, "Restore original sound after several presets and restart");
         await restart.Run("resetSection");
-        Check(restart.VoiceApplied && restart.P.Model.Target == Target.C800G, "Undo restore");
+        Check(restart.VoiceApplied && restart.P.Model.Target == Target.Soyuz017Tube &&
+            restart.P.Model.Source == Source.QuadCast2, "Undo restore");
         third.Quit();
         back.Command.Execute(back.CommandParameter);
         Check(JsonSerializer.Serialize(vm.P) == previous && vm.Muted, "Return to original sound via button");

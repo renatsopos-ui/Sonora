@@ -6,7 +6,7 @@ namespace Core.Audio;
 public enum Stage { Preamp, Hum, Denoise, Gate, DeEsser, Equalizer, Modeling, Compressor, Vst }
 public enum Filter { HighPass, LowShelf, Bell, HighShelf, LowPass }
 public enum Source { Neutral, FifineAM8, QuadCast, QuadCast2 }
-public enum Target { Neutral, SM7B, PodMic, U87Ai, C800G }
+public enum Target { Neutral, SM7B, PodMic, U87Ai, C800G, Soyuz017Tube }
 public enum Lighting { Static, Rainbow, Spectrum, VU }
 
 public sealed record Band(Filter Type, double Hz, double Q, double Gain);

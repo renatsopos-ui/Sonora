@@ -7,18 +7,17 @@ internal enum Section { Studio, Equalizer, Dynamics, Plugins, Modeling, Presets,
 
 internal static class SectionDefaults
 {
+    internal static Source InputSource(Microphone? microphone) => microphone switch
+    {
+        Microphone.FifineAM8 => Source.FifineAM8,
+        Microphone.QuadCast => Source.QuadCast,
+        Microphone.QuadCast2 => Source.QuadCast2,
+        _ => Source.Neutral
+    };
+
     internal static Profile ForInput(Microphone? microphone) => new()
     {
-        Model = new()
-        {
-            Source = microphone switch
-            {
-                Microphone.FifineAM8 => Source.FifineAM8,
-                Microphone.QuadCast => Source.QuadCast,
-                Microphone.QuadCast2 => Source.QuadCast2,
-                _ => Source.Neutral
-            }
-        }
+        Model = new() { Source = InputSource(microphone) }
     };
 
     internal static Profile Reset(Profile current, Section section, Microphone? microphone)

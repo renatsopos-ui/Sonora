@@ -1,8 +1,15 @@
 namespace Core.Audio.DSP.MicEmulation;
 
-public sealed record VoicePreset(Target Microphone, string Name, string Character, string Description)
+public sealed record VoicePreset(Target Microphone, string Name, string Character, string Description,
+    Source? TunedFor = null)
 {
     public static IReadOnlyList<VoicePreset> Catalog { get; } = Array.AsReadOnly<VoicePreset>([
+        new(Target.Soyuz017Tube, "Союз 017 · AM8", "Для FIFINE AM8",
+            "Тёплый голос с ясными согласными и мягким верхом в стиле «Союз 017 Лампа». Говорите в торец AM8 с 8–12 см, чуть под углом.",
+            Source.FifineAM8),
+        new(Target.Soyuz017Tube, "Союз 017 · QuadCast 2", "Для HyperX QuadCast 2",
+            "Плотная середина и мягкие свистящие в стиле «Союз 017 Лампа». Выберите кардиоиду и говорите в лицевую сторону QuadCast 2 с 15–20 см.",
+            Source.QuadCast2),
         new(Target.U87Ai, "Neumann U87 Ai", "Ровный и детальный",
             "Чуть меньше низкой середины и больше ясности в согласных. Для озвучки и разговорной речи."),
         new(Target.SM7B, "Shure SM7B", "Тёплый и плотный",
@@ -23,7 +30,7 @@ public sealed record VoicePreset(Target Microphone, string Name, string Characte
         var p = new Profile
         {
             Rate = current.Rate, Exclusive = current.Exclusive, Lights = current.Lights, Plugins = current.Plugins,
-            Model = new() { Source = current.Model.Source, Target = Microphone, Mix = 90 },
+            Model = new() { Source = TunedFor ?? current.Model.Source, Target = Microphone, Mix = 90 },
             // Feed modeling at the original level so high preamp gain does not saturate the mic model.
             Order = [Stage.Hum, Stage.Denoise, Stage.Gate, Stage.Modeling, Stage.Equalizer,
                      Stage.Preamp, Stage.DeEsser, Stage.Compressor, Stage.Vst],
@@ -32,6 +39,36 @@ public sealed record VoicePreset(Target Microphone, string Name, string Characte
         };
         switch (Microphone)
         {
+            case Target.Soyuz017Tube:
+                p.Model.Mix = 100;
+                p.Knee = 8;
+                switch (TunedFor)
+                {
+                    case Source.FifineAM8:
+                        p.Model.Distance = 10;
+                        p.Gain = 12; p.Makeup = 4; p.Threshold = -19; p.Ratio = 2.6;
+                        p.Attack = 12; p.Release = 135; p.Sibilance = -23; p.DeEss = 5;
+                        p.Eq[0] = new(Filter.HighPass, 65, 0.707, 0);
+                        p.Eq[1] = new(Filter.LowShelf, 115, 0.707, -2.4);
+                        p.Eq[3] = new(Filter.Bell, 290, 1.05, -1.6);
+                        p.Eq[6] = new(Filter.Bell, 2350, 0.95, 1.4);
+                        p.Eq[7] = new(Filter.Bell, 4650, 1.25, 0.9);
+                        p.Eq[8] = new(Filter.HighShelf, 12000, 0.707, -1.6);
+                        break;
+                    case Source.QuadCast2:
+                        p.Model.Distance = 17;
+                        p.Gain = 7; p.Makeup = 4; p.Threshold = -20; p.Ratio = 2.3;
+                        p.Attack = 9; p.Release = 115; p.Sibilance = -25; p.DeEss = 7;
+                        p.Eq[0] = new(Filter.HighPass, 72, 0.707, 0);
+                        p.Eq[2] = new(Filter.Bell, 145, 0.85, 2.6);
+                        p.Eq[3] = new(Filter.Bell, 365, 1.1, -1.2);
+                        p.Eq[7] = new(Filter.Bell, 4550, 1.35, -1.1);
+                        p.Eq[8] = new(Filter.HighShelf, 12500, 0.707, 0.5);
+                        break;
+                    default:
+                        throw new ArgumentOutOfRangeException(nameof(TunedFor));
+                }
+                break;
             case Target.U87Ai:
                 p.Gain = 11; p.Makeup = 4; p.Threshold = -20; p.Ratio = 2.5;
                 p.Model.Distance = 17; p.Attack = 10; p.Release = 125;

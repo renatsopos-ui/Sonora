@@ -139,9 +139,10 @@
   </Style>
   <Style TargetType="ListBoxItem">
    <Setter Property="Foreground" Value="{StaticResource Hint}"/><Setter Property="Margin" Value="0,2"/>
+   <Setter Property="Padding" Value="13"/>
    <Setter Property="Cursor" Value="Hand"/>
    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem">
-    <Border x:Name="Tile" CornerRadius="8" Background="Transparent" Padding="13,13"><ContentPresenter/></Border>
+    <Border x:Name="Tile" CornerRadius="8" Background="Transparent" Padding="{TemplateBinding Padding}"><ContentPresenter/></Border>
     <ControlTemplate.Triggers>
      <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Tile" Property="Background" Value="#1C2029"/></Trigger>
      <Trigger Property="IsSelected" Value="True"><Setter TargetName="Tile" Property="Background" Value="#17332E"/><Setter Property="Foreground" Value="{StaticResource Mint}"/></Trigger>

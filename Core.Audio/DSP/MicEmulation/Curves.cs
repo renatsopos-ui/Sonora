@@ -31,6 +31,9 @@ public static class Curves
             Target.C800G => [Cut(32), Bell(82,2),Bell(160,-0.3),Bell(310,-0.4),Bell(490,0.2),
                 Bell(830,-0.2),Bell(1700,0.4),Bell(3200,0.6),Bell(5200,0.6),Bell(7400,-1.4,2),
                 Air(10200,5),Bell(15500,0.4)],
+            Target.Soyuz017Tube => [Cut(30), Low(70,-0.65), Bell(140,1.6,0.85), Bell(390,-0.7),
+                Bell(720,-0.35,1.2), Bell(1150,0.35), Bell(1800,-0.45,1.35), Bell(3000,1.35,0.82),
+                Bell(4400,0.5,1.1), Bell(6200,-0.8,1.6), Bell(10200,1.35,1.1), Air(14500,-0.7)],
             _ => []
         };
         if (m.Target == Target.SM7B && !m.Flat)
@@ -47,8 +50,15 @@ public static class Curves
     public static double Saturate(double x, Target t)
     {
         if (t == Target.Neutral) return x;
-        double drive = t switch { Target.C800G => 1.35, Target.SM7B => 1.1, Target.PodMic => 0.8, _ => 0.48 };
-        double bias = t == Target.C800G ? 0.21 : 0.065;
-        return (Math.Tanh(x * drive + bias) - Math.Tanh(bias)) / (drive * (1 - Math.Pow(Math.Tanh(bias), 2)));
+        var (drive, bias) = t switch
+        {
+            Target.C800G => (1.35, 0.21),
+            Target.Soyuz017Tube => (0.95, 0.145),
+            Target.SM7B => (1.1, 0.065),
+            Target.PodMic => (0.8, 0.065),
+            _ => (0.48, 0.065)
+        };
+        double zero = Math.Tanh(bias);
+        return (Math.Tanh(x * drive + bias) - zero) / (drive * (1 - zero * zero));
     }
 }
