@@ -22,7 +22,10 @@ try {
         if (!$code.Contains('PublicKey = "' + $public + '"')) { throw 'Unexpected release signing key' }
         $name = "Sonora-Setup-$Version-x64.exe"
         $path = Join-Path $root "artifacts/$name"
-        if ((Get-Item -LiteralPath $path).VersionInfo.ProductVersion -ne $Version) { throw 'Incorrect setup version' }
+        # Inno Setup pads the version resource strings with spaces.
+        $info = (Get-Item -LiteralPath $path).VersionInfo
+        if ($info.ProductName.TrimEnd() -ne 'Sonora' -or $info.ProductVersion.TrimEnd() -ne $Version -or
+            $info.FileVersion.TrimEnd() -ne "$Version.0") { throw 'Incorrect setup version' }
         $hash = (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant()
         $message = [Text.Encoding]::UTF8.GetBytes("$hash  $name")
         $sig = $signer.SignData($message,[Security.Cryptography.HashAlgorithmName]::SHA256)
