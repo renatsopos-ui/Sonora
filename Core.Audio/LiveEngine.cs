@@ -5,7 +5,8 @@ using NAudio.Wave;
 
 namespace Core.Audio;
 
-public sealed record Routing(string Input, string? Bridge, string? Monitor, int Rate, bool Exclusive);
+public sealed record Routing(string Input, string? Bridge, string? Monitor, int Rate, bool Exclusive,
+    bool IsolateBridge = false);
 
 public sealed class LiveEngine : IDisposable
 {
@@ -23,11 +24,12 @@ public sealed class LiveEngine : IDisposable
     public Task Ready => started.Task;
     public void Update(Profile profile, bool transition = false) => processor.Update(profile, transition);
 
-    public LiveEngine(Routing routing, Profile p, IEffects? plugins)
+    public LiveEngine(Routing routing, Profile p, IEffects? plugins, bool muted = false)
     {
         if (routing.Rate != p.Rate || routing.Monitor != null && routing.Monitor == routing.Bridge)
             throw new ArgumentException("Проверьте частоту и устройства вывода");
         route = routing;
+        Muted = muted;
         processor = new LiveProcessor(p, plugins);
         worker = new Thread(Run) { IsBackground = true, Name = "Sonora WASAPI", Priority = ThreadPriority.AboveNormal };
         worker.SetApartmentState(ApartmentState.MTA);
@@ -50,7 +52,7 @@ public sealed class LiveEngine : IDisposable
             using var captureEvent = new AutoResetEvent(false);
             var mode = route.Exclusive ? AudioClientShareMode.Exclusive : AudioClientShareMode.Shared;
             using var client = Prepare(input, route.Rate, mode, captureEvent, out var format);
-            using var bridge = route.Bridge == null ? null : new Sink(devices, route.Bridge, route.Rate);
+            using var bridge = route.Bridge == null ? null : new Sink(devices, route.Bridge, route.Rate, route.IsolateBridge);
             using var monitor = route.Monitor == null ? null : new Sink(devices, route.Monitor, route.Rate);
             List<WaitHandle> events = [stop, captureEvent];
             if (bridge != null) events.Add(bridge.Signal);
@@ -59,6 +61,7 @@ public sealed class LiveEngine : IDisposable
             float[] scratch = new float[Math.Max(4096, client.BufferSize)];
             var capture = client.AudioCaptureClient;
             Format = $"{route.Rate} Hz · PCM24 · {mode} · {client.BufferSize} frames";
+            if (bridge != null && route.IsolateBridge) Format += " · кабель Exclusive";
             client.Start();
             try
             {
@@ -91,7 +94,7 @@ public sealed class LiveEngine : IDisposable
                         finally { capture.ReleaseBuffer(count); }
                         if (route.Exclusive) break;
                     }
-                    bridge?.Drain();
+                    bridge?.Drain(signal == 2);
                     monitor?.Drain();
                 }
             }
@@ -157,28 +160,40 @@ public sealed class LiveEngine : IDisposable
         }
     }
 
-    sealed class Sink : IDisposable
+    internal sealed class Sink : IDisposable
     {
         readonly MMDevice device;
         readonly AudioClient client;
         readonly AudioRenderClient writer;
+        readonly WaveFormat? direct;
         readonly float[] queue;
         int head, count;
         bool playing;
         public AutoResetEvent Signal { get; } = new(false);
-        public Sink(MMDeviceEnumerator devices, string id, int rate)
+        public Sink(MMDeviceEnumerator devices, string id, int rate, bool isolate = false)
         {
             try
             {
                 device = devices.GetDevice(id);
-                client = device.AudioClient;
-                client.Initialize(AudioClientShareMode.Shared, AudioClientStreamFlags.EventCallback |
-                    AudioClientStreamFlags.AutoConvertPcm | AudioClientStreamFlags.SrcDefaultQuality |
-                    AudioClientStreamFlags.NoPersist, 0, 0, WaveFormat.CreateIeeeFloatWaveFormat(rate, 2), Guid.Empty);
-                client.SetEventHandle(Signal.SafeWaitHandle.DangerousGetHandle());
+                if (isolate)
+                {
+                    try { client = ExclusiveCable.Open(device, rate, Signal, out direct); }
+                    catch (Exception e) when (e is COMException or InvalidOperationException or NotSupportedException)
+                    {
+                        throw new InvalidOperationException("Кабель занят или не поддерживает Exclusive. Закройте другие программы вывода в кабель или отключите изоляцию в настройках.", e);
+                    }
+                }
+                else
+                {
+                    client = device.AudioClient;
+                    client.Initialize(AudioClientShareMode.Shared, AudioClientStreamFlags.EventCallback |
+                        AudioClientStreamFlags.AutoConvertPcm | AudioClientStreamFlags.SrcDefaultQuality |
+                        AudioClientStreamFlags.NoPersist, 0, 0, WaveFormat.CreateIeeeFloatWaveFormat(rate, 2), Guid.Empty);
+                    client.SetEventHandle(Signal.SafeWaitHandle.DangerousGetHandle());
+                    client.AudioStreamVolume.SetAllVolumes([1f, 1f]);
+                }
                 writer = client.AudioRenderClient;
-                client.AudioStreamVolume.SetAllVolumes([1f, 1f]);
-                queue = new float[Math.Max(rate / 50, client.BufferSize * 2)];
+                queue = new float[Math.Max(rate / 50, client.BufferSize * 3)];
             }
             catch { Dispose(); throw; }
         }
@@ -190,20 +205,31 @@ public sealed class LiveEngine : IDisposable
                 queue[(head + count++) % queue.Length] = sample;
             }
         }
-        public unsafe void Drain()
+        public unsafe void Drain(bool signaled = false)
         {
-            if (count == 0) return;
-            int frames = Math.Min(count, client.BufferSize - client.CurrentPadding);
+            // Event-driven exclusive render consumes a complete buffer on every wakeup.
+            if (direct != null && (playing ? !signaled : count < 2 * client.BufferSize)) return;
+            if (direct == null && count == 0) return;
+            int frames = direct != null ? client.BufferSize : Math.Min(count, client.BufferSize - client.CurrentPadding);
             if (frames <= 0) return;
-            float* output = (float*)writer.GetBuffer(frames);
+            var address = writer.GetBuffer(frames);
             try
             {
-                for (int i = 0; i < frames; i++)
+                if (direct != null)
                 {
-                    output[2 * i] = output[2 * i + 1] = queue[head++];
-                    if (head == queue.Length) head = 0;
+                    var pcm = new Span<byte>((void*)address, frames * direct.BlockAlign);
+                    ExclusiveCable.Fill(pcm, direct.BitsPerSample, queue, ref head, ref count);
                 }
-                count -= frames;
+                else
+                {
+                    float* output = (float*)address;
+                    for (int i = 0; i < frames; i++)
+                    {
+                        output[2 * i] = output[2 * i + 1] = queue[head++];
+                        if (head == queue.Length) head = 0;
+                    }
+                    count -= frames;
+                }
             }
             finally { writer.ReleaseBuffer(frames, AudioClientBufferFlags.None); }
             if (!playing) { client.Start(); playing = true; }

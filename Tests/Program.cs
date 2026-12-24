@@ -32,6 +32,12 @@ static partial class Program
             Verify();
             VerifySectionDefaults();
             VerifyVoices();
+            VerifyIsolation();
+            VerifyUpdates().GetAwaiter().GetResult();
+            if (args.Contains("--exclusive-cable")) CheckCableOutput();
+            if (args.Contains("--check-isolation")) Task.Run(LoopbackTest.Verify).GetAwaiter().GetResult();
+            if (args.Contains("--verify-setup")) VerifySetup().GetAwaiter().GetResult();
+            if (args.Contains("--verify-release")) VerifyPublishedRelease().GetAwaiter().GetResult();
             if (args.Contains("--driver-check")) VerifyCable();
             if (Array.IndexOf(args, "--deck-check") is int index && index >= 0) VerifyDeck(args[index + 1]);
             if (args.Contains("--devices")) Endpoints();
@@ -261,6 +267,12 @@ static partial class Program
                     Capture(window, "page" + i);
                 }
                 vm.Overlay = true;
+                var buttonUpdate = (Button)window.FindName("UpdateButton");
+                var isolation = (CheckBox)window.FindName("CableIsolation");
+                Check(buttonUpdate.IsVisible && buttonUpdate.IsEnabled && isolation.IsChecked == true,
+                    "Update button and isolation enabled by default");
+                isolation.IsChecked = false;
+                Check(!vm.IsolateBridge && vm.SharingHint.Contains("микшер"), "Explicit shared-mode compatibility switch");
                 await Task.Delay(100); Capture(window, "setup");
                 var button = (Button)window.FindName("SetupInstall");
                 Check(button.IsVisible == vm.CanInstall, "Missing package action visibility");
@@ -286,6 +298,9 @@ static partial class Program
                 var restored = (MainViewModel)second.DataContext;
                 await restored.Initialize();
                 Check(!second.IsVisible && !restored.Live, "Startup in tray without capture");
+                Check(!restored.IsolateBridge, "Cable mode persisted");
+                restored.IsolateBridge = true;
+                Check(!restored.UpdateReady, "Do not restart with unsaved changes");
                 Check(restored.P.Boost == 158 && restored.Muted && restored.Lights == Lighting.Spectrum
                     && restored.Input?.Id == vm.Input?.Id && !restored.Overlay, "Restart preferences");
                 await VerifyVoiceButtons(second, restored, home);

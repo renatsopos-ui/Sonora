@@ -5,6 +5,7 @@ namespace UI.WPF;
 public partial class App : Application
 {
     EventWaitHandle? reopen;
+    Mutex? running;
     RegisteredWaitHandle? listener;
 
     protected override void OnStartup(StartupEventArgs e)
@@ -19,6 +20,7 @@ public partial class App : Application
             Shutdown();
             return;
         }
+        running = new Mutex(false, @"Local\Sonora.LiveDSP.Running.27F2C018");
         var window = new MainWindow();
         MainWindow = window;
         listener = ThreadPool.RegisterWaitForSingleObject(reopen,
@@ -37,6 +39,7 @@ public partial class App : Application
     {
         listener?.Unregister(null);
         reopen?.Dispose();
+        running?.Dispose();
         base.OnExit(e);
     }
 }

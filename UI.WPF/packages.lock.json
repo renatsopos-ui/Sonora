@@ -1142,8 +1142,8 @@
       "core.graphics": {
         "type": "Project",
         "dependencies": {
-          "Core.Audio": "[1.3.0, )",
-          "Core.Hardware": "[1.3.0, )",
+          "Core.Audio": "[1.4.0, )",
+          "Core.Hardware": "[1.4.0, )",
           "HelixToolkit.Wpf.SharpDX": "[3.1.2, )"
         }
       },
@@ -1157,7 +1157,7 @@
       "core.vst": {
         "type": "Project",
         "dependencies": {
-          "Core.Audio": "[1.3.0, )"
+          "Core.Audio": "[1.4.0, )"
         }
       }
     }

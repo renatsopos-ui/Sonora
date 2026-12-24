@@ -4,7 +4,7 @@ using System.Text.Json;
 namespace UI.WPF.ViewModels;
 
 internal sealed record LocalSettings(string? Input = null, string? Output = null, string? Bridge = null,
-    bool Monitor = false, bool Muted = false, bool Dismissed = false)
+    bool Monitor = false, bool Muted = false, bool Dismissed = false, bool IsolateBridge = true)
 {
     internal static LocalSettings Read(string path)
     {

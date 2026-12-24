@@ -67,7 +67,7 @@ public sealed partial class MainViewModel : Observable, IDisposable
     public bool Live => live != null;
     public string StartText => Live ? "■  Остановить" : "▶  Начать эфир";
     public string MuteText => Muted ? "Включить звук" : "Mute";
-    public string State => Live ? Muted ? "MUTED" : Bridge != null ? $"LIVE BRIDGE · ACTIVE ({P.Rate / 1000.0:0.#} kHz)" : Monitor ? "MONITOR" : "ANALYSIS" : "STANDBY";
+    public string State => Live ? Muted ? "MUTED" : Bridge != null ? IsolateBridge ? "LIVE · CABLE EXCLUSIVE" : "LIVE · CABLE SHARED" : Monitor ? "MONITOR" : "ANALYSIS" : "STANDBY";
     public bool Muted { get => muted; set { muted = value; if (live != null) live.Muted = value; Notify(); Notify(nameof(MuteText)); Notify(nameof(State)); ScheduleSave(); } }
     public bool AutoStart
     {
@@ -85,6 +85,21 @@ public sealed partial class MainViewModel : Observable, IDisposable
             Notify();
         }
     }
+    public bool IsolateBridge
+    {
+        get => preferences.IsolateBridge;
+        set
+        {
+            if (value == IsolateBridge || !CanChangeIsolation) return;
+            preferences = preferences with { IsolateBridge = value };
+            Notify(); Notify(nameof(SharingHint)); ScheduleSave();
+        }
+    }
+    public bool CanChangeIsolation => !Live && Idle;
+    public string SharingHint => Monitor
+        ? "При показе всего экрана звук из наушников может попасть в трансляцию. Выключите «Мониторинг себя» в студии."
+        : !IsolateBridge ? "Общий микшер Windows может передать голос в звук демонстрации Discord."
+        : "Виртуальный кабель работает в режиме Exclusive. Если он занят, эфир не запустится. Меняйте режим до начала эфира.";
     public bool Monitor
     {
         get => monitor;
@@ -92,7 +107,7 @@ public sealed partial class MainViewModel : Observable, IDisposable
         {
             if (monitor == value || busy) return;
             bool restart = Live;
-            Stop(); monitor = value; Notify(); Notify(nameof(State)); ScheduleSave();
+            Stop(); monitor = value; Notify(); Notify(nameof(State)); Notify(nameof(SharingHint)); ScheduleSave();
             if (restart) _ = Run("live");
         }
     }
@@ -313,6 +328,13 @@ public sealed partial class MainViewModel : Observable, IDisposable
         Presets.Write(ProfilePath, P);
     }
 
+    internal bool UpdateReady => ready && !disposed && Idle && !Live && saveDue == 0;
+    internal void SaveForUpdate()
+    {
+        if (!UpdateReady) throw new InvalidOperationException();
+        Store();
+    }
+
     internal void SaveNow(bool capturePlugins = true)
     {
         try { Store(capturePlugins); }
@@ -377,7 +399,8 @@ public sealed partial class MainViewModel : Observable, IDisposable
     {
         if (input == null) throw new InvalidOperationException("Сначала выберите микрофон");
         if (Monitor && Output == null) throw new InvalidOperationException("Выберите наушники для мониторинга");
-        var engine = new LiveEngine(new(input.Id, Bridge?.Id, Monitor ? Output?.Id : null, P.Rate, P.Exclusive), P, Rack) { Muted = Muted };
+        var engine = new LiveEngine(new(input.Id, Bridge?.Id, Monitor ? Output?.Id : null, P.Rate, P.Exclusive,
+            IsolateBridge), P, Rack, Muted);
         live = engine;
         try
         {
@@ -425,7 +448,7 @@ public sealed partial class MainViewModel : Observable, IDisposable
     public async Task Run(object? command)
     {
         if (busy || disposed) return;
-        busy = true; Notify(nameof(Idle)); Notify(nameof(CanReset)); Notify(nameof(CanApplyVoice));
+        busy = true; Notify(nameof(Idle)); Notify(nameof(CanReset)); Notify(nameof(CanApplyVoice)); Notify(nameof(CanChangeIsolation));
         try
         {
             switch (command)
@@ -526,7 +549,7 @@ public sealed partial class MainViewModel : Observable, IDisposable
             if (command is "Install" or "Remove" or "Repair" or "refresh") DriverMessage = ex.Message;
             else Status = ex.Message;
         }
-        finally { busy = false; Notify(nameof(Idle)); Notify(nameof(CanReset)); Notify(nameof(CanApplyVoice)); }
+        finally { busy = false; Notify(nameof(Idle)); Notify(nameof(CanReset)); Notify(nameof(CanApplyVoice)); Notify(nameof(CanChangeIsolation)); }
     }
     public void Dispose()
     {

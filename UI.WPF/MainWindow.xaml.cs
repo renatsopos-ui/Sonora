@@ -11,6 +11,7 @@ using Core.Hardware;
 using Core.VST;
 using Microsoft.Win32;
 using UI.WPF.ViewModels;
+using UI.WPF.Updates;
 
 namespace UI.WPF;
 
@@ -18,6 +19,7 @@ public partial class MainWindow : Window, IDialogs
 {
     readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromMilliseconds(40) };
     readonly MainViewModel vm;
+    readonly UpdateController updates;
     readonly bool initialize;
     StudioScene? scene;
     DeviceWatcher? watcher;
@@ -35,6 +37,9 @@ public partial class MainWindow : Window, IDialogs
         InitializeComponent();
         vm = new(this, home) { ResetCamera = () => scene?.ResetCamera() };
         DataContext = vm;
+        updates = new(() => loaded && !ending && !quitting && vm.UpdateReady && IsEnabled &&
+            OwnedWindows.Count == 0 && Mouse.LeftButton == MouseButtonState.Released && !IsKeyboardFocusWithinEditor(), InstallUpdate);
+        UpdatesPanel.DataContext = updates;
         vm.Changed += Redraw;
         vm.PropertyChanged += OnChange;
         timer.Tick += Render;
@@ -83,6 +88,21 @@ public partial class MainWindow : Window, IDialogs
 
     void QuitClick(object sender, RoutedEventArgs e) => Quit();
 
+    static bool IsKeyboardFocusWithinEditor() => Keyboard.FocusedElement is TextBox or ComboBox { IsDropDownOpen: true };
+
+    async void CheckUpdates(object sender, RoutedEventArgs e) => await updates.Check();
+
+    void InstallUpdate(UpdateFile file)
+    {
+        if (!File.Exists(Path.Combine(AppContext.BaseDirectory, "coreclr.dll")) ||
+            !string.Equals(Path.GetFileName(Environment.ProcessPath), "Sonora.exe", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("Обновление доступно в сборке Windows x64");
+        vm.SaveForUpdate();
+        var setup = UpdateController.Setup(file.Path, AppContext.BaseDirectory, !IsVisible || WindowState == WindowState.Minimized);
+        using var process = System.Diagnostics.Process.Start(setup) ?? throw new InvalidOperationException();
+        Quit();
+    }
+
     async Task<byte> DeckCommand(bool toggle)
     {
         if (quitting || ending || !loaded) return 3;
@@ -114,7 +134,9 @@ public partial class MainWindow : Window, IDialogs
             if (!loaded) return;
             deck = new DeckBridge(toggle => Dispatcher.InvokeAsync(() => DeckCommand(toggle)).Task.Unwrap());
             try { watcher = new DeviceWatcher(); }
-            catch (Exception e1) { vm.Status = "Автообновление недоступно · " + e1.Message; }
+            catch (Exception e1) { vm.Status = "Отслеживание устройств недоступно · " + e1.Message; }
+            _ = updates.Check();
+            _ = updates.ClearInstalledDownload();
         }
         if (!loaded) return;
         if (IsVisible) SetScene(vm.Input?.Model ?? Microphone.Studio);
@@ -217,6 +239,7 @@ public partial class MainWindow : Window, IDialogs
     protected override void OnClosed(EventArgs e)
     {
         loaded = false;
+        updates.Dispose();
         deck?.Dispose();
         timer.Stop(); timer.Tick -= Render; vm.PropertyChanged -= OnChange;
         Scene.Content = null;

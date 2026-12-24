@@ -4,7 +4,7 @@
 
 [Русский](#ru) · [English](#en) · [MIT](LICENSE) · [Third-party notices](THIRD_PARTY.md)
 
-**1.3.0** · [Установщик Windows x64](https://github.com/renatsopos-ui/Sonora/releases/download/v1.3.0/Sonora-Setup-1.3.0-x64.exe) · [Портативная версия](https://github.com/renatsopos-ui/Sonora/releases/download/v1.3.0/Sonora-1.3.0-win-x64.zip) · [FIFINE Control Deck](https://github.com/renatsopos-ui/Sonora/releases/download/v1.3.0/Sonora-FIFINE-1.1.0.zip) · [SHA-256](https://github.com/renatsopos-ui/Sonora/releases/download/v1.3.0/SHA256SUMS-1.3.0.txt)
+**1.4.0** · [Установщик Windows x64](https://github.com/renatsopos-ui/Sonora/releases/download/v1.4.0/Sonora-Setup-1.4.0-x64.exe) · [Портативная версия](https://github.com/renatsopos-ui/Sonora/releases/download/v1.4.0/Sonora-1.4.0-win-x64.zip) · [FIFINE Control Deck](https://github.com/renatsopos-ui/Sonora/releases/download/v1.4.0/Sonora-FIFINE-1.1.0.zip) · [SHA-256](https://github.com/renatsopos-ui/Sonora/releases/download/v1.4.0/SHA256SUMS-1.4.0.txt)
 
 <a id="ru"></a>
 ## Русский
@@ -45,7 +45,21 @@ Sonora обрабатывает голос в реальном времени. �
 
 После установки кабеля обновите список. Включите эфир и проверьте индикатор в принимающей программе. Уберите вторую копию микрофона из микшера OBS. Если речь обрабатывается дважды, проверьте шумоподавление и автоматическое усиление в Discord. Для VoiceMeeter направьте выбранный виртуальный вход на соответствующую шину записи.
 
-По умолчанию для потока запрашиваются 48 кГц и единичное цифровое усиление. Общая громкость Windows и формат системного устройства не меняются. Shared допускает пересчёт формата в Windows. Exclusive запрашивает у микрофона нативный PCM24 на 44,1 или 48 кГц. Если оборудование не поддерживает этот режим или занято, выберите Shared. Обе ветви вывода работают в Shared.
+По умолчанию для потока запрашиваются 48 кГц и единичное цифровое усиление. Общая громкость Windows и формат системного устройства не меняются. Shared допускает пересчёт формата в Windows. Exclusive PCM24 запрашивает у микрофона нативный PCM24 на 44,1 или 48 кГц. Если оборудование не поддерживает этот режим или занято, выберите Shared. Режим виртуального кабеля настраивается отдельно.
+
+### Демонстрация экрана в Discord
+
+Настройте Sonora на компьютере того, кто показывает экран. В «Студии» выключите **Мониторинг себя**. В «Настройках» выберите **CABLE Input** и оставьте включённым **Изолировать голос от звука демонстрации**. В Discord назначьте **CABLE Output** микрофоном, а наушники устройством воспроизведения. Голос должен оставаться в голосовом канале. Для проверки временно убавьте звук самой демонстрации и сравните.
+
+При выключенном мониторинге Sonora не открывает выход на наушники. Изоляция направляет голос в виртуальный кабель через [WASAPI Exclusive](https://learn.microsoft.com/en-us/windows/win32/coreaudio/exclusive-mode-streams) в стерео PCM24 или PCM16 в обход общего микшера. В эфире виден статус **LIVE · CABLE EXCLUSIVE**. Если кабель занят другим приложением или драйвер не поддерживает этот режим, Sonora сообщит об ошибке. При необходимости остановите эфир и снимите флажок изоляции для возврата к Shared. В этом режиме голос может попасть в звук демонстрации.
+
+Изоляция работает только для выхода Sonora. Проверьте, что другие приложения и функция Windows «Прослушивать с данного устройства» не копируют микрофон в наушники. При прямом захвате микрофона в самой программе трансляции выберите в ней нужный источник звука.
+
+### Обновления из GitHub
+
+При каждом запуске, включая вход в Windows через трей, Sonora проверяет [последний стабильный выпуск](https://github.com/renatsopos-ui/Sonora/releases/latest). Для ручной проверки откройте **Настройки → Проверить обновления**. В этом же разделе отображается результат. Программе нужен доступ к GitHub. Звук и профили не отправляются.
+
+Для более новой версии Sonora скачивает установщик и файл подписи `.exe.sig`, сверяет подпись ECDSA P-256, имя с версией, размер и SHA-256. При ошибке проверки установка отменяется. Обновление дожидается остановки эфира, сохраняет профиль и перезапускает приложение в окне или трее с выключенным микрофоном. Портативная копия обновляется в своей папке. Обновление не меняет ярлыки автозапуска, плагин FIFINE и драйверы. Для перехода с версий до 1.4.0 запустите установщик вручную один раз.
 
 ### Пресеты
 
@@ -116,10 +130,14 @@ dotnet restore Sonora.sln --locked-mode
 dotnet build Sonora.sln -c Release --no-restore -warnaserror
 dotnet run --project Tests -c Release --no-build
 dotnet run --project UI.WPF -c Release --no-build
-dotnet publish UI.WPF -c Release -r win-x64 --self-contained true -o artifacts/Sonora-1.3.0-win-x64 -p:DebugType=None -p:DebugSymbols=false
+dotnet publish UI.WPF -c Release -r win-x64 --self-contained true -o artifacts/Sonora-1.4.0-win-x64 -p:DebugType=None -p:DebugSymbols=false
 ```
 
 Для создания установщика выполните `ISCC.exe build\Sonora.iss` из Inno Setup 6.7.3 после публикации. Шаблон проверки для GitHub Actions находится в `build/windows-ci.yml`. Чтобы включить его, поместите файл в `.github/workflows/`.
+
+Для официального выпуска на машине издателя с ключом Windows CNG выполните в PowerShell 7 `./build/Sign-Update.ps1 -Version 1.4.0`, затем `dotnet run --project Tests -c Release --no-build -- --verify-setup`. Выложите установщик и соответствующий файл `.exe.sig` в GitHub Releases под тегом `v1.4.0`. Для следующих версий замените номер во всех командах. Это отдельная подпись механизма обновления. Установщик не имеет подписи Windows Authenticode. Закрытый ключ хранится у издателя. Для независимого форка смените репозиторий и открытый ключ в `ReleaseClient.cs` и имя ключа в скрипте перед созданием своего ключа через `-CreateKey`. Для смены ключа у существующих клиентов потребуется переходная версия, подписанная прежним ключом, или ручная установка.
+
+Тест `--exclusive-cable` передаёт нулевые буферы в свободный VB-CABLE. На Windows сборки 20348 и новее `--check-isolation` сравнивает [захват звука тестового процесса](https://learn.microsoft.com/en-us/samples/microsoft/windows-classic-samples/applicationloopbackaudio-sample/) через общий микшер и в режиме изоляции. Тест использует небольшую постоянную цифровую метку без открытия микрофона. После публикации `--verify-release` проверяет загрузку из GitHub без запуска загруженного файла.
 
 Для аппаратной проверки используйте команду ниже в интерактивном сеансе Windows с доступом к устройствам и DirectX. Откроются тестовые окна. Параметр `--devices` проверяет перечисление, `--probe` инициализирует Shared без начала захвата, `--ui` проверяет привязки и смену моделей. Снимки в artifacts могут содержать локальные имена устройств.
 
@@ -133,7 +151,11 @@ dotnet run --project Tests -c Release --no-build -- --driver-check --deck-check 
 <a id="en"></a>
 ## English
 
-Sonora is a Windows x64 microphone processor with a Russian-language WPF interface. It uses event-driven WASAPI capture, a floating-point mono DSP chain and independent shared-mode outputs for a virtual cable and headphones. The app does not record audio files.
+Sonora is a Windows x64 microphone processor with a Russian-language WPF interface. It uses event-driven WASAPI capture, a floating-point mono DSP chain and separate outputs for a virtual cable and headphones. The app does not record audio files.
+
+For Discord screen sharing, turn off **Мониторинг себя** on the presenter's PC and leave **Изолировать голос от звука демонстрации** enabled in Settings. Sonora opens the virtual cable in exclusive mode to keep its stream out of the shared mix. When the cable is busy or unsupported, streaming stops until the conflict is resolved or the user explicitly selects shared mode.
+
+Sonora checks the latest stable GitHub release on startup. **Настройки → Проверить обновления** repeats this check. Updates require a valid publisher signature and matching SHA-256. Installation waits for streaming to stop and relaunches the app with capture off.
 
 ### Getting started
 

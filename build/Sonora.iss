@@ -1,4 +1,4 @@
-﻿#define AppVersion "1.3.0"
+﻿#define AppVersion "1.4.0"
 #define Repo "https://github.com/renatsopos-ui/Sonora"
 #define PluginDir "com.renatsopos.sonora.sdPlugin"
 
@@ -26,6 +26,9 @@ Compression=lzma2/max
 SolidCompression=yes
 CloseApplications=no
 RestartApplications=no
+SetupMutex=Local\Sonora.LiveDSP.Setup.27F2C018
+Uninstallable=not IsPortableUpdate
+CreateUninstallRegKey=not IsPortableUpdate
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
@@ -44,17 +47,56 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; Flags: unchecked
 
 [Files]
 Source: "..\artifacts\Sonora-{#AppVersion}-win-x64\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
-Source: "..\StreamDock\{#PluginDir}\*"; DestDir: "{userappdata}\HotSpot\StreamDock\plugins\{#PluginDir}"; Flags: ignoreversion recursesubdirs createallsubdirs; Tasks: deck
+Source: "..\StreamDock\{#PluginDir}\*"; DestDir: "{userappdata}\HotSpot\StreamDock\plugins\{#PluginDir}"; Flags: ignoreversion recursesubdirs createallsubdirs; Tasks: deck; Check: not IsAppUpdate
 
 [Icons]
-Name: "{userprograms}\Sonora"; Filename: "{app}\Sonora.exe"; WorkingDir: "{app}"
-Name: "{userdesktop}\Sonora"; Filename: "{app}\Sonora.exe"; WorkingDir: "{app}"; Tasks: desktopicon
-Name: "{userstartup}\Sonora"; Filename: "{app}\Sonora.exe"; WorkingDir: "{app}"; Parameters: "--tray"; Tasks: startup; Check: CanSetStartup
+Name: "{userprograms}\Sonora"; Filename: "{app}\Sonora.exe"; WorkingDir: "{app}"; Check: not IsAppUpdate
+Name: "{userdesktop}\Sonora"; Filename: "{app}\Sonora.exe"; WorkingDir: "{app}"; Tasks: desktopicon; Check: not IsAppUpdate
+Name: "{userstartup}\Sonora"; Filename: "{app}\Sonora.exe"; WorkingDir: "{app}"; Parameters: "--tray"; Tasks: startup; Check: not IsAppUpdate and CanSetStartup
 
 [Run]
 Filename: "{app}\Sonora.exe"; Description: "{cm:LaunchProgram,Sonora}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\Sonora.exe"; WorkingDir: "{app}"; Parameters: "{code:RestartArgs}"; Flags: nowait runasoriginaluser; Check: IsAppUpdate
 
 [Code]
+function IsAppUpdate: Boolean;
+begin
+  Result := WizardSilent and ((ExpandConstant('{param:SONORAUPDATE|}') = 'tray') or
+    (ExpandConstant('{param:SONORAUPDATE|}') = 'window'));
+end;
+
+function IsPortableUpdate: Boolean;
+begin
+  Result := IsAppUpdate and (ExpandConstant('{param:SONORAPORTABLE|}') = '1');
+end;
+
+function RestartArgs(Param: String): String;
+begin
+  Result := '';
+  if ExpandConstant('{param:SONORAUPDATE|}') = 'tray' then
+    Result := '--tray';
+end;
+
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  Attempts: Integer;
+begin
+  Result := '';
+  if not IsAppUpdate then exit;
+  if not FileExists(ExpandConstant('{app}\Sonora.exe')) or
+     not FileExists(ExpandConstant('{app}\Core.Audio.dll')) then
+  begin
+    Result := 'Sonora install folder missing';
+    exit;
+  end;
+  for Attempts := 1 to 300 do
+  begin
+    if not CheckForMutexes('Local\Sonora.LiveDSP.Running.27F2C018') then exit;
+    Sleep(100);
+  end;
+  Result := 'Sonora is still running';
+end;
+
 function HasDeck: Boolean;
 begin
   Result := DirExists(ExpandConstant('{userappdata}\HotSpot\StreamDock\plugins'));
@@ -91,7 +133,7 @@ end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
-  if (CurStep = ssPostInstall) and not WizardIsTaskSelected('startup') then
+  if (CurStep = ssPostInstall) and not IsAppUpdate and not WizardIsTaskSelected('startup') then
     RemoveStartup;
 end;
 
