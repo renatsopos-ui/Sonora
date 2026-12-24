@@ -48,7 +48,7 @@ public sealed class Dial(string title, double min, double max, string suffix, Fu
 }
 
 public sealed record Group(string Title, Dial[] Controls);
-public sealed record Navigation(string Icon, string Title, string Caption);
+public sealed record Navigation(string Icon, string Title, string Caption, string ResetHint);
 
 public sealed class Module(Profile p, Stage stage, Action update) : Observable
 {

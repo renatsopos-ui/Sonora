@@ -69,6 +69,14 @@ internal static unsafe class LegacyFixture
             for (int i = 0; i < frames; i++) output[c][i] = input[c][i] * p->Gain;
     }
 
+    internal static Effect Attach(Core.Audio.Profile profile, EffectRack rack)
+    {
+        chunks = true;
+        var effect = new LegacyEffect(profile.Rate, (nint)(delegate* unmanaged[Cdecl]<nint, Plugin*>)&Create);
+        rack.Attach(profile, "Fixture.dll", effect);
+        return effect;
+    }
+
     public static bool RoundTrip(bool useChunks)
     {
         chunks = useChunks;

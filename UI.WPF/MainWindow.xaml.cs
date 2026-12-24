@@ -33,7 +33,7 @@ public partial class MainWindow : Window, IDialogs
     {
         this.initialize = initialize;
         InitializeComponent();
-        vm = new(this, home);
+        vm = new(this, home) { ResetCamera = () => scene?.ResetCamera() };
         DataContext = vm;
         vm.Changed += Redraw;
         vm.PropertyChanged += OnChange;

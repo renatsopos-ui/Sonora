@@ -18,7 +18,7 @@ public abstract class Effect : IDisposable
 
 public sealed class EffectRack : IEffects, IDisposable
 {
-    readonly Dictionary<int, Effect> loaded = [];
+    Dictionary<int, Effect> loaded = [];
     readonly object gate = new();
     public Effect? At(int index) => loaded.GetValueOrDefault(index);
     public static string[] Scan(string root)
@@ -45,10 +45,16 @@ public sealed class EffectRack : IEffects, IDisposable
             ".dll" => new LegacyEffect(path, profile.Rate),
             _ => throw new NotSupportedException()
         };
+        Attach(profile, path, effect, restore);
+    }
+
+    internal void Attach(Profile profile, string path, Effect effect, int restore = -1)
+    {
         try
         {
-            if (saved != null)
+            if (restore >= 0)
             {
+                var saved = profile.Plugins[restore];
                 if (saved.Id != effect.Id) throw new InvalidDataException("Плагин не соответствует пресету");
                 if (saved.State.Length > 0) effect.Load(saved.State);
             }
@@ -64,6 +70,50 @@ public sealed class EffectRack : IEffects, IDisposable
     }
 
     Effect[] active = [];
+    // The audio thread retains the same rack. Move its effects out together between blocks
+    // so undo can reconnect the actual instances without loading any binaries from disk.
+    public sealed class Suspension : IDisposable
+    {
+        readonly EffectRack owner;
+        Dictionary<int, Effect>? saved;
+
+        internal Suspension(EffectRack owner)
+        {
+            this.owner = owner;
+            lock (owner.gate)
+            {
+                saved = owner.loaded;
+                owner.loaded = [];
+                owner.active = [];
+            }
+        }
+
+        public void Restore(Profile profile)
+        {
+            lock (owner.gate)
+            {
+                if (saved == null || owner.loaded.Count != 0) throw new InvalidOperationException("Состав VST изменился.");
+                owner.loaded = saved;
+                saved = null;
+                owner.Apply(profile);
+            }
+        }
+
+        public void Dispose()
+        {
+            Dictionary<int, Effect> unused;
+            lock (owner.gate)
+            {
+                if (saved == null) return;
+                unused = saved;
+                saved = null;
+            }
+            foreach (var effect in unused.Values) effect.Dispose();
+        }
+    }
+
+    public Suspension Suspend() => new(this);
+
     public void Apply(Profile p) => Volatile.Write(ref active, p.Plugins.Select((x, i) => x.Enabled ? At(i) : null).OfType<Effect>().ToArray());
     public void Move(Profile p, int from, int to)
     {

@@ -4,7 +4,7 @@
 
 [Русский](#ru) · [English](#en) · [MIT](LICENSE) · [Third-party notices](THIRD_PARTY.md)
 
-**1.1.0** · [Установщик Windows x64](https://github.com/renatsopos-ui/Sonora/releases/download/v1.1.0/Sonora-Setup-1.1.0-x64.exe) · [Портативная версия](https://github.com/renatsopos-ui/Sonora/releases/download/v1.1.0/Sonora-1.1.0-win-x64.zip) · [FIFINE Control Deck](https://github.com/renatsopos-ui/Sonora/releases/download/v1.1.0/Sonora-FIFINE-1.1.0.zip) · [SHA-256](https://github.com/renatsopos-ui/Sonora/releases/download/v1.1.0/SHA256SUMS-1.1.0.txt)
+**1.1.1** · [Установщик Windows x64](https://github.com/renatsopos-ui/Sonora/releases/download/v1.1.1/Sonora-Setup-1.1.1-x64.exe) · [Портативная версия](https://github.com/renatsopos-ui/Sonora/releases/download/v1.1.1/Sonora-1.1.1-win-x64.zip) · [FIFINE Control Deck](https://github.com/renatsopos-ui/Sonora/releases/download/v1.1.1/Sonora-FIFINE-1.1.0.zip) · [SHA-256](https://github.com/renatsopos-ui/Sonora/releases/download/v1.1.1/SHA256SUMS-1.1.1.txt)
 
 <a id="ru"></a>
 ## Русский
@@ -24,7 +24,7 @@ Sonora обрабатывает голос в реальном времени. �
 - Крестик и Alt+F4 скрывают окно. Обработка звука продолжает работать. Левый щелчок по значку в трее открывает окно, правый даёт доступ к эфиру, Mute и команде «Выход».
 - В «Настройках» можно включить или отключить запуск в трее при входе в Windows. Sonora использует ярлык `Sonora.lnk` с параметром `--tray` в папке автозагрузки текущего пользователя. При запуске эфир всегда выключен.
 - Установщик предлагает плагин, если FIFINE Control Deck уже создал папку плагинов. Для ручной установки распакуйте `Sonora-FIFINE-1.1.0.zip` в `%APPDATA%\HotSpot\StreamDock\plugins`. Файл `manifest.json` должен находиться непосредственно в папке `com.renatsopos.sonora.sdPlugin`.
-- Полностью выйдите из FIFINE Control Deck через трей и откройте его снова. Перетащите **Sonora → Эфир** на свободную кнопку. Запустите Sonora 1.1.0. Одно нажатие запускает обработку микрофона, следующее останавливает её. Кнопка отображает состояние Sonora, включая Mute и отсутствие соединения. Для управления трансляцией в OBS используйте отдельное действие OBS.
+- Полностью выйдите из FIFINE Control Deck через трей и откройте его снова. Перетащите **Sonora → Эфир** на свободную кнопку. Запустите Sonora 1.1.0 или новее. Одно нажатие запускает обработку микрофона, следующее останавливает её. Кнопка отображает состояние Sonora, включая Mute и отсутствие соединения. Для управления трансляцией в OBS используйте отдельное действие OBS.
 - Плагин рассчитан на Windows и FIFINE Control Deck 3.10 с Node.js 20. Он передаёт команды и состояние через локальный именованный канал текущего пользователя. Звук в плагин не передаётся.
 
 ### Discord, OBS и игры
@@ -46,6 +46,21 @@ Sonora обрабатывает голос в реальном времени. �
 После установки кабеля обновите список. Включите эфир и проверьте индикатор в принимающей программе. Уберите вторую копию микрофона из микшера OBS. Если речь обрабатывается дважды, проверьте шумоподавление и автоматическое усиление в Discord. Для VoiceMeeter направьте выбранный виртуальный вход на соответствующую шину записи.
 
 По умолчанию для потока запрашиваются 48 кГц и единичное цифровое усиление. Общая громкость Windows и формат системного устройства не меняются. Shared допускает пересчёт формата в Windows. Exclusive запрашивает у микрофона нативный PCM24 на 44,1 или 48 кГц. Если оборудование не поддерживает этот режим или занято, выберите Shared. Обе ветви вывода работают в Shared.
+
+### Сброс одного раздела
+
+Кнопка **Сбросить раздел** находится слева от «Тест». Одно нажатие возвращает исходные значения на открытой вкладке и сохраняет их. Чтобы вернуть прежние значения, нажмите **Отменить сброс** там же до следующей правки или перехода на другую вкладку.
+
+| Раздел | Что возвращается к исходным значениям |
+| --- | --- |
+| Студия | Gain, Boost, лимитер, переключатель Preamp и ракурс 3D. Мониторинг выключается |
+| Эквалайзер | Частоты, типы фильтров, Q и усиление всех десяти полос. Эквалайзер включается |
+| Динамика | Параметры и переключатели De-Hum, Spectral NR, Noise Gate, De-Esser и компрессора |
+| VST-плагины | Очищаются цепочка и результаты поиска. Файлы на диске сохраняются |
+| Эмуляция | Исходный микрофон определяется по устройству, целевая модель SM7B, дистанция 15 см, Mix 80%. Своя кривая убирается, Modeling выключается |
+| Настройки | 48 кГц, Shared и подсветка Rainbow |
+
+Устройства, автозапуск, Mute и порядок модулей сохраняются. При изменении мониторинга, частоты или режима WASAPI поток перезапускается. После смены частоты подключите VST заново либо отмените сброс. В разделе «Настройки» есть отдельная кнопка **Сбросить весь профиль** с подтверждением.
 
 ### Настройка звука
 
@@ -72,7 +87,7 @@ dotnet restore Sonora.sln --locked-mode
 dotnet build Sonora.sln -c Release --no-restore -warnaserror
 dotnet run --project Tests -c Release --no-build
 dotnet run --project UI.WPF -c Release --no-build
-dotnet publish UI.WPF -c Release -r win-x64 --self-contained true -o artifacts/Sonora-1.1.0-win-x64 -p:DebugType=None -p:DebugSymbols=false
+dotnet publish UI.WPF -c Release -r win-x64 --self-contained true -o artifacts/Sonora-1.1.1-win-x64 -p:DebugType=None -p:DebugSymbols=false
 ```
 
 Для создания установщика выполните `ISCC.exe build\Sonora.iss` из Inno Setup 6.7.3 после публикации. Шаблон проверки для GitHub Actions находится в `build/windows-ci.yml`. Чтобы включить его, поместите файл в `.github/workflows/`.
@@ -103,9 +118,11 @@ Sonora is a Windows x64 microphone processor with a Russian-language WPF interfa
 
 Closing the window keeps the audio engine running. Click the tray icon to restore the window or right-click for live, mute and exit commands. Toggle sign-in startup in **Настройки**. A new session always starts with capture off.
 
-Use the setup option or extract the FIFINE zip into `%APPDATA%\HotSpot\StreamDock\plugins`. Restart FIFINE Control Deck 3.10 and assign **Sonora → Эфир** to a free key. Keep Sonora 1.1.0 running. The action toggles Sonora's microphone processing and shows the current state. OBS broadcasting is controlled separately. Audio stays in Sonora. The plug-in uses the bundled FIFINE Node.js 20 runtime and a current-user named pipe.
+Use the setup option or extract the FIFINE zip into `%APPDATA%\HotSpot\StreamDock\plugins`. Restart FIFINE Control Deck 3.10 and assign **Sonora → Эфир** to a free key. Keep Sonora 1.1.0 or later running. The action toggles Sonora's microphone processing and shows the current state. OBS broadcasting is controlled separately. Audio stays in Sonora. The plug-in uses the bundled FIFINE Node.js 20 runtime and a current-user named pipe.
 
 ### Processing and profiles
+
+Select **Сбросить раздел** beside **Тест** to restore the current tab's defaults. Click **Отменить сброс** in the same place before editing or leaving the tab to undo. Device selections, mute, startup and module order stay unchanged. Resetting VST clears the rack and scan results while keeping the files on disk. A monitoring or audio format change restarts a running stream. Reconnect VST effects after a sample rate change or undo the reset. **Сбросить весь профиль** in Settings resets the whole microphone profile after confirmation.
 
 Drag the bottom cards to reorder modules and toggle each one to bypass it. The final sample-peak limiter always remains enabled. The preamp includes gain and 0–200% boost. The ten-band parametric EQ supports draggable points, cutoff filters, shelves, bell filters, Q and a 2048-point output FFT. Drag knobs vertically or use the wheel and arrow keys. Hold Shift for fine adjustment.
 

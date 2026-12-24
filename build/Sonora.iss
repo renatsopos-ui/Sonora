@@ -1,4 +1,4 @@
-﻿#define AppVersion "1.1.0"
+﻿#define AppVersion "1.1.1"
 #define Repo "https://github.com/renatsopos-ui/Sonora"
 #define PluginDir "com.renatsopos.sonora.sdPlugin"
 

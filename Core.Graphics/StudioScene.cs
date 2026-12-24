@@ -25,15 +25,7 @@ public sealed class StudioScene : IDisposable
             View.ShowCoordinateSystem = false;
             View.ShowViewCube = false;
             View.IsShadowMappingEnabled = true;
-            View.Camera = new PerspectiveCamera
-            {
-                Position = new(3.2, 1.35, 7.8),
-                LookDirection = new(-3.2, -1.35, -7.8),
-                UpDirection = new(0, 1, 0),
-                FieldOfView = 36,
-                NearPlaneDistance = 0.1,
-                FarPlaneDistance = 80
-            };
+            View.Camera = InitialCamera();
             View.Items.Add(new AmbientLight3D { Color = Color.FromRgb(75, 84, 95) });
             View.Items.Add(new DirectionalLight3D { Direction = new(2, -3, -3), Color = Color.FromRgb(185, 191, 202) });
             View.Items.Add(new DirectionalLight3D { Direction = new(-3, -0.5, -1), Color = Color.FromRgb(91, 129, 161) });
@@ -50,6 +42,24 @@ public sealed class StudioScene : IDisposable
             Select(type);
         }
         catch { Dispose(); throw; }
+    }
+
+    static PerspectiveCamera InitialCamera() => new()
+    {
+        Position = new(3.2, 1.35, 7.8),
+        LookDirection = new(-3.2, -1.35, -7.8),
+        UpDirection = new(0, 1, 0),
+        FieldOfView = 36,
+        NearPlaneDistance = 0.1,
+        FarPlaneDistance = 80
+    };
+
+    public Action ResetCamera()
+    {
+        var old = View.Camera;
+        View.StopSpin();
+        View.Camera = InitialCamera();
+        return () => { View.StopSpin(); View.Camera = old; };
     }
 
     public void Select(Microphone type)

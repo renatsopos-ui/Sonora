@@ -30,19 +30,34 @@ public sealed class MainViewModel : Observable, IDisposable
     public Analyzer Analyzer => live?.Analyzer ?? test;
     public Devices Devices { get; private set; } = new([], [], []);
     public Navigation[] Menu { get; } = [
-        new("\uE80F","Студия","Обзор сигнала"),
-        new("\uE9D9","Эквалайзер","Эквалайзер и спектр"),
-        new("\uE9E9","Динамика","Динамика и шумоподавление"),
-        new("\uE74C","VST-плагины","Цепочка VST"),
-        new("\uE720","Эмуляция","Моделирование микрофона"),
-        new("\uE713","Настройки","Профили и настройки")
+        new("\uE80F","Студия","Обзор сигнала", "Вернуть усиление, лимитер и ракурс 3D. Выключить мониторинг."),
+        new("\uE9D9","Эквалайзер","Эквалайзер и спектр", "Включить эквалайзер и вернуть все 10 полос к ровной АЧХ."),
+        new("\uE9E9","Динамика","Динамика и шумоподавление", "Вернуть параметры и переключатели очистки, гейта и компрессора."),
+        new("\uE74C","VST-плагины","Цепочка VST", "Очистить цепочку VST и результаты поиска. Файлы останутся на диске."),
+        new("\uE720","Эмуляция","Моделирование микрофона", "Вернуть исходную модель, убрать свою кривую и выключить Modeling."),
+        new("\uE713","Настройки","Профили и настройки", "Вернуть 48 кГц, Shared и подсветку Rainbow. Устройства и автозапуск сохранятся.")
     ];
     public int Page
     {
         get => page;
-        set { if (value < 0 || value >= Menu.Length) return; page = value; Notify(); Notify(nameof(Caption)); }
+        set
+        {
+            if (value < 0 || value >= Menu.Length || page == value) return;
+            page = value;
+            ForgetReset();
+            Notify(); Notify(nameof(Caption)); Notify(nameof(ResetHint));
+        }
     }
     public string Caption => Menu[Page].Caption;
+    internal Func<Action?>? ResetCamera { get; init; }
+    sealed record ResetPoint(Profile Profile, bool Monitor, string[] Files, string? Selection,
+        EffectRack.Suspension? Effects, Action? RestoreCamera);
+    ResetPoint? undo;
+    public string ResetLabel => undo == null ? "Сбросить раздел" : "Отменить сброс";
+    public string ResetIcon => undo == null ? "\uE72C" : "\uE7A7";
+    public string ResetHint => undo == null ? Menu[Page].ResetHint :
+        "Вернуть значения до сброса. Отмена доступна до следующего изменения или перехода в другой раздел.";
+    public bool CanReset => Idle && ready;
     public Command Action { get; }
     public string Status { get => status; set { status = value; Notify(); } }
     public bool Overlay { get => overlay; set { overlay = value; Notify(); } }
@@ -169,7 +184,66 @@ public sealed class MainViewModel : Observable, IDisposable
 
     internal void ScheduleSave()
     {
+        ForgetReset();
         if (ready && !disposed) saveDue = Environment.TickCount64 + 750;
+    }
+
+    void NotifyReset()
+    {
+        Notify(nameof(ResetLabel)); Notify(nameof(ResetIcon)); Notify(nameof(ResetHint));
+    }
+
+    void ForgetReset()
+    {
+        if (undo == null) return;
+        var old = undo;
+        undo = null;
+        NotifyReset();
+        old.Effects?.Dispose();
+    }
+
+    async Task ResetSection()
+    {
+        if (!ready) return;
+        var section = (Section)Page;
+        string title = Menu[Page].Title;
+        var previous = undo;
+        var next = previous?.Profile ?? SectionDefaults.Reset(P, section, input?.Model);
+        bool nextMonitor = section == Section.Studio ? previous?.Monitor ?? false : monitor;
+        bool rateChanged = next.Rate != P.Rate;
+        bool restart = Live && (rateChanged || next.Exclusive != P.Exclusive || monitor != nextMonitor);
+        if (rateChanged && previous == null) Rack.Save(P);
+        if (restart) Stop();
+
+        ResetPoint? checkpoint = null;
+        if (previous == null)
+        {
+            var camera = section == Section.Studio ? ResetCamera?.Invoke() : null;
+            var effects = section == Section.Plugins || rateChanged ? Rack.Suspend() : null;
+            checkpoint = new(P, monitor, Files, SelectedFile, effects, camera);
+        }
+        else
+        {
+            previous.Effects?.Restore(next);
+            previous.RestoreCamera?.Invoke();
+            ForgetReset();
+        }
+        if (section == Section.Plugins)
+        {
+            Files = previous?.Files ?? [];
+            SelectedFile = previous?.Selection;
+        }
+        monitor = nextMonitor;
+        P = next;
+        Rebuild();
+        undo = checkpoint;
+        NotifyReset();
+        if (restart) await Start();
+        if (previous == null && rateChanged && P.Plugins.Count > 0)
+            Status = "Частота сброшена. Подключите VST заново или отмените сброс.";
+        else
+            Status = previous == null ? $"{title} · исходные настройки восстановлены" : $"{title} · сброс отменён";
+        SaveNow(false);
     }
 
     void Update() { live?.Update(P); Changed?.Invoke(); ScheduleSave(); }
@@ -239,19 +313,7 @@ public sealed class MainViewModel : Observable, IDisposable
         input = next;
         try
         {
-            P = File.Exists(ProfilePath) ? Presets.Read(ProfilePath) : new Profile
-            {
-                Model = new()
-                {
-                    Source = next?.Model switch
-                    {
-                        Microphone.FifineAM8 => Source.FifineAM8,
-                        Microphone.QuadCast => Source.QuadCast,
-                        Microphone.QuadCast2 => Source.QuadCast2,
-                        _ => Source.Neutral
-                    }
-                }
-            };
+            P = File.Exists(ProfilePath) ? Presets.Read(ProfilePath) : SectionDefaults.ForInput(next?.Model);
         }
         catch { input = previous; throw; }
         ready = true;
@@ -274,6 +336,7 @@ public sealed class MainViewModel : Observable, IDisposable
         // Avoid redirecting monitoring to speakers if the saved headphones have disappeared.
         if (initial) monitor = preferences.Monitor && newOutput != null && newOutput.Id == preferences.Output;
         if (newBridge?.Id != bridge?.Id || monitor && newOutput?.Id != output?.Id) Stop();
+        if (!initial && (newOutput?.Id != output?.Id || newBridge?.Id != bridge?.Id)) ForgetReset();
         if (!initial && newOutput?.Id != output?.Id) monitor = false;
         output = newOutput;
         bridge = newBridge;
@@ -349,7 +412,7 @@ public sealed class MainViewModel : Observable, IDisposable
     public async Task Run(object? command)
     {
         if (busy || disposed) return;
-        busy = true; Notify(nameof(Idle));
+        busy = true; Notify(nameof(Idle)); Notify(nameof(CanReset));
         try
         {
             switch (command)
@@ -379,7 +442,14 @@ public sealed class MainViewModel : Observable, IDisposable
                         Status = P.Plugins.Count == 0 ? "Профиль импортирован" : "Данные VST импортированы. Подключите только доверенные плагины и пресеты.";
                     }
                     break;
-                case "reset": if (dialogs.Confirm("Сбросить текущую цепочку и настройки?")) { Stop(); Rack.Dispose(); P = new(); Rebuild(); } break;
+                case "resetSection": await ResetSection(); break;
+                case "reset":
+                    if (dialogs.Confirm("Сбросить весь профиль этого микрофона, включая порядок модулей и цепочку VST? Эфир остановится."))
+                    {
+                        Stop(); Rack.Dispose(); P = SectionDefaults.ForInput(input?.Model);
+                        Rebuild(); Store(false); Status = "Профиль микрофона сброшен";
+                    }
+                    break;
                 case "custom":
                     if (Custom.Length == 0)
                     {
@@ -392,13 +462,14 @@ public sealed class MainViewModel : Observable, IDisposable
                     if (dialogs.Folder() is string dir)
                     {
                         Files = await Task.Run(() => EffectRack.Scan(dir));
+                        ForgetReset();
                         Notify(nameof(Files)); SelectedFile = Files.FirstOrDefault();
                         Status = $"Кандидатов VST · {Files.Length}. Загружайте только доверенные файлы.";
                     }
                     break;
                 case "add":
                     if (SelectedFile == null) throw new InvalidOperationException("Выберите файл плагина");
-                    Rack.Add(P, SelectedFile); RefreshPlugins(); SaveNow(); Status = "Плагин добавлен"; break;
+                    Rack.Add(P, SelectedFile); ForgetReset(); RefreshPlugins(); SaveNow(); Status = "Плагин добавлен"; break;
                 case PluginItem item:
                     if (Rack.At(item.Index) is Effect fx) dialogs.Editor(item.Name, fx);
                     else if (dialogs.Plugin(item.Name) is string dll)
@@ -406,7 +477,7 @@ public sealed class MainViewModel : Observable, IDisposable
                         if (!dialogs.Confirm("Загрузить нативный плагин и передать ему данные пресета? Используйте только доверенные файлы.")) break;
                         Rack.Add(P, dll, item.Index); RefreshPlugins();
                     }
-                    SaveNow();
+                    ForgetReset(); SaveNow();
                     break;
                 case (PluginItem item, int step):
                     int i = item.Index;
@@ -441,13 +512,14 @@ public sealed class MainViewModel : Observable, IDisposable
             if (command is "Install" or "Remove" or "Repair" or "refresh") DriverMessage = ex.Message;
             else Status = ex.Message;
         }
-        finally { busy = false; Notify(nameof(Idle)); }
+        finally { busy = false; Notify(nameof(Idle)); Notify(nameof(CanReset)); }
     }
     public void Dispose()
     {
         if (disposed) return;
         disposed = true;
         Stop();
-        try { Store(); } finally { Rack.Dispose(); }
+        try { Store(); }
+        finally { try { ForgetReset(); } finally { Rack.Dispose(); } }
     }
 }

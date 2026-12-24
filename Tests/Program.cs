@@ -15,7 +15,7 @@ using UI.WPF.ViewModels;
 
 namespace Tests;
 
-static class Program
+static partial class Program
 {
     static int checks;
     static void Check(bool success, string reason)
@@ -30,6 +30,7 @@ static class Program
         try
         {
             Verify();
+            VerifySectionDefaults();
             if (args.Contains("--driver-check")) VerifyCable();
             if (Array.IndexOf(args, "--deck-check") is int index && index >= 0) VerifyDeck(args[index + 1]);
             if (args.Contains("--devices")) Endpoints();
@@ -246,6 +247,7 @@ static class Program
                 Check(!vm.AutoStart && !File.Exists(Path.Combine(home, "Startup", "Sonora.lnk")), "Startup removal");
                 var first = vm.Modules[0].Stage;
                 vm.Move(vm.Modules[0], vm.Modules[3]); Check(vm.P.Order[3] == first, "Stage reorder");
+                await VerifyResetButtons(window, vm);
                 await vm.Run("test");
                 await Task.Delay(750);
                 for (int i = 0; i < 6; i++)
@@ -289,6 +291,11 @@ static class Program
                 var sample = new Window { Width = 560, Height = 480, Content = scene.View, ShowInTaskbar = false };
                 sample.Show();
                 await Task.Delay(350);
+                var camera = scene.View.Camera;
+                var restoreView = scene.ResetCamera();
+                Check(scene.View.Camera != camera, "Restore studio view");
+                restoreView();
+                Check(scene.View.Camera == camera, "Undo studio view reset");
                 for (int pass = 0; pass < 5; pass++)
                 {
                     int start = Handles();
