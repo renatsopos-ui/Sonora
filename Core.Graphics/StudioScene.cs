@@ -14,7 +14,18 @@ public sealed class StudioScene : IDisposable
     List<PhongMaterial> lights = [];
     Microphone mic;
     readonly int modelStart;
-    readonly PointLight3D under = new() { Position = new(0, -1.34, 0), Range = 1.6f, Attenuation = new(1, 1, 1) };
+    readonly Dictionary<Microphone, GlbMicrophone> models = [];
+    readonly AmbientLight3D ambient = new();
+    readonly DirectionalLight3D key = new();
+    readonly DirectionalLight3D fill = new() { Direction = new(-3, -0.5, -1) };
+    readonly DirectionalLight3D rim = new();
+    readonly PostEffectBloom bloom = new()
+    {
+        ThresholdColor = Color.FromRgb(188, 188, 188),
+        NumberOfBlurPass = 2,
+        BloomCombineIntensity = 0.55
+    };
+    GlbMicrophone? activeModel;
     public StudioScene(Microphone type)
     {
         try
@@ -26,18 +37,12 @@ public sealed class StudioScene : IDisposable
             View.ShowViewCube = false;
             View.IsShadowMappingEnabled = true;
             View.Camera = InitialCamera();
-            View.Items.Add(new AmbientLight3D { Color = Color.FromRgb(75, 84, 95) });
-            View.Items.Add(new DirectionalLight3D { Direction = new(2, -3, -3), Color = Color.FromRgb(185, 191, 202) });
-            View.Items.Add(new DirectionalLight3D { Direction = new(-3, -0.5, -1), Color = Color.FromRgb(91, 129, 161) });
-            View.Items.Add(new DirectionalLight3D { Direction = new(1, -1, 2), Color = Color.FromRgb(81, 172, 140) });
+            View.Items.Add(ambient);
+            View.Items.Add(key);
+            View.Items.Add(fill);
+            View.Items.Add(rim);
             View.Items.Add(new ShadowMap3D { Distance = 10, OrthoWidth = 7, Intensity = 0.42, Bias = 0.002 });
-            View.Items.Add(under);
-            View.Items.Add(new PostEffectBloom
-            {
-                ThresholdColor = Color.FromRgb(188, 188, 188),
-                NumberOfBlurPass = 2,
-                BloomCombineIntensity = 0.55
-            });
+            View.Items.Add(bloom);
             modelStart = View.Items.Count;
             Select(type);
         }
@@ -64,7 +69,10 @@ public sealed class StudioScene : IDisposable
 
     public void Select(Microphone type)
     {
-        if (type == mic && lights.Count > 0) return;
+        if (type == mic && (activeModel != null || lights.Count > 0)) return;
+        GlbMicrophone? next = null;
+        if (type is (Microphone.FifineAM8 or Microphone.QuadCast2) && !models.TryGetValue(type, out next))
+            models[type] = next = new GlbMicrophone(type);
         // Keep the D3D device, render host and shader cache alive while switching microphones.
         while (View.Items.Count > modelStart)
         {
@@ -73,14 +81,42 @@ public sealed class StudioScene : IDisposable
             old.Dispose();
         }
         mic = type;
-        under.Color = Colors.Black;
-        lights = new MicrophoneMeshBuilder().Build(type, View);
+        activeModel = next;
+        SetLighting(next != null);
+        lights.Clear();
+        if (activeModel != null) activeModel.Attach(View);
+        else lights = new MicrophoneMeshBuilder().Build(type, View);
         Update(Lighting.Static, false, 0, []);
+    }
+
+    void SetLighting(bool imported)
+    {
+        bloom.IsRendering = !imported;
+        View.FXAALevel = imported ? FXAALevel.High : FXAALevel.None;
+        if (imported)
+        {
+            ambient.Color = Color.FromRgb(35, 38, 44);
+            key.Direction = new(3.2, -2.1, -2.7);
+            key.Color = Color.FromRgb(138, 146, 156);
+            fill.Color = Color.FromRgb(92, 111, 130);
+            rim.Direction = new(-2.2, -1.35, 2.4);
+            rim.Color = Color.FromRgb(76, 126, 124);
+        }
+        else
+        {
+            ambient.Color = Color.FromRgb(75, 84, 95);
+            key.Direction = new(2, -3, -3);
+            key.Color = Color.FromRgb(185, 191, 202);
+            fill.Color = Color.FromRgb(91, 129, 161);
+            rim.Direction = new(1, -1, 2);
+            rim.Color = Color.FromRgb(81, 172, 140);
+        }
     }
 
     public void Update(Lighting mode, bool mute, float peak, float[] spectrum)
     {
         float t = Environment.TickCount64 % 8000 / 8000f;
+        activeModel?.Update(mode, mute, peak, spectrum, t);
         for (int i = 0; i < lights.Count; i++)
         {
             float pos = (i + 0.5f) / lights.Count;
@@ -90,7 +126,6 @@ public sealed class StudioScene : IDisposable
                 Lighting.Spectrum when spectrum.Length > 0 => Math.Clamp((spectrum[(int)Math.Pow(spectrum.Length - 1, pos)] + 80) / 65, 0.06f, 1),
                 _ => 0.9f
             };
-            if (mic == Microphone.FifineAM8) intensity = 0.35f + Math.Min(0.65f, peak * 2);
             if (mic == Microphone.QuadCast) intensity = 0.91f;
             if (mute) intensity = 0;
             float phase = (mode == Lighting.Static ? 0.46f : t + pos * 0.52f) * MathF.Tau;
@@ -98,12 +133,13 @@ public sealed class StudioScene : IDisposable
             var color = mic == Microphone.QuadCast ? new Color4(intensity, 0.008f, 0.018f, 1) :
                 new Color4(C(0), C(-2.0944f), C(2.0944f), 1);
             lights[i].EmissiveColor = color;
-            if (mic == Microphone.FifineAM8) under.Color = Color.FromScRgb(1, color.Red, color.Green, color.Blue);
         }
     }
 
     public void Dispose()
     {
+        activeModel = null;
+        models.Clear();
         View.Dispose();
         effects.Dispose();
     }

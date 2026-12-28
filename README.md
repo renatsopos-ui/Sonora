@@ -4,12 +4,12 @@
 
 [Русский](#ru) · [English](#en) · [MIT](LICENSE) · [Third-party notices](THIRD_PARTY.md)
 
-**1.4.0** · [Установщик Windows x64](https://github.com/renatsopos-ui/Sonora/releases/download/v1.4.0/Sonora-Setup-1.4.0-x64.exe) · [Портативная версия](https://github.com/renatsopos-ui/Sonora/releases/download/v1.4.0/Sonora-1.4.0-win-x64.zip) · [FIFINE Control Deck](https://github.com/renatsopos-ui/Sonora/releases/download/v1.4.0/Sonora-FIFINE-1.1.0.zip) · [SHA-256](https://github.com/renatsopos-ui/Sonora/releases/download/v1.4.0/SHA256SUMS-1.4.0.txt)
+**1.5.0** · [Установщик Windows x64](https://github.com/renatsopos-ui/Sonora/releases/download/v1.5.0/Sonora-Setup-1.5.0-x64.exe) · [Портативная версия](https://github.com/renatsopos-ui/Sonora/releases/download/v1.5.0/Sonora-1.5.0-win-x64.zip) · [FIFINE Control Deck](https://github.com/renatsopos-ui/Sonora/releases/download/v1.5.0/Sonora-FIFINE-1.1.0.zip) · [SHA-256](https://github.com/renatsopos-ui/Sonora/releases/download/v1.5.0/SHA256SUMS-1.5.0.txt)
 
 <a id="ru"></a>
 ## Русский
 
-Sonora обрабатывает голос в реальном времени. В приложении есть многополосный эквалайзер, динамическая обработка, моделирование тембра, хост VST и процедурные 3D-модели. Язык интерфейса — русский. Захват начинается по команде из окна, меню трея или с панели FIFINE. Запись звука в файл не ведётся.
+Sonora обрабатывает голос в реальном времени. В приложении есть многополосный эквалайзер, динамическая обработка, моделирование тембра, хост VST и 3D-модели микрофонов. Язык интерфейса — русский. Захват начинается по команде из окна, меню трея или с панели FIFINE. Запись звука в файл не ведётся.
 
 ### Первый запуск
 
@@ -67,6 +67,8 @@ Sonora обрабатывает голос в реальном времени. �
 
 | Пресет | Характер звучания |
 | --- | --- |
+| Студия · конденсаторный | Для HyperX QuadCast 2 добавлены бас на 140 Гц и громкость после компрессии, Spectral NR 94%, гейт −38 дБ. Для остальных входов Spectral NR 82%, гейт −40 дБ |
+| Студия · динамический | Для FIFINE AM8 добавлены бас на 140 Гц и громкость после компрессии, Spectral NR 90%, гейт −41 дБ. Для остальных входов Spectral NR 72%, гейт −45 дБ |
 | Союз 017 · AM8 | Тёплая близкая речь с контролем баса и ясными согласными |
 | Союз 017 · QuadCast 2 | Плотная середина, мягкий верх и более сильный деэссер |
 | Neumann U87 Ai | Детальная речь с лёгким акцентом на разборчивость |
@@ -75,7 +77,13 @@ Sonora обрабатывает голос в реальном времени. �
 | RØDE PodMic | Выраженная середина и плотная компрессия |
 | Очень громкий | Усиление и компрессия без эмуляции, эквалайзера и деэссера |
 
-За ориентир для двух новых тембров взят [«Союз 017 Лампа»](https://soyuzmicrophones.com/017-series). У обоих вариантов общая модель с лёгкой асимметричной сатурацией. Коррекция, дистанция, усиление и динамика настроены отдельно для каждого входа. Sonora предлагает подходящий вариант, если распознала устройство и в профиле ещё нет активного пресета. Выбор другой карточки не переключает микрофон.
+**Студия**. Для конденсаторного микрофона вроде QuadCast 2 начните с кардиоиды и расстояния 12–15 см. Для динамического AM8 говорите в торец с 7–10 см под небольшим углом. Оба пресета убирают сетевой гул, фильтруют низкие частоты и подавляют шум до усиления голоса. Когда за Spectral NR сразу идёт Noise Gate, Sonora уточняет спектр фона в тихих паузах и использует его во время речи. После включения дайте микрофону полсекунды послушать комнату.
+
+Для распознанных QuadCast 2 и AM8 в соответствующем пресете бас усиливается после гейта. На QuadCast 2 подъём составляет 3,2 дБ на 140 Гц, на AM8 — 2,8 дБ. При Spectral NR выше 90% подавление учитывает колебания уровня шума в комнате. Если тихие согласные стали менее разборчивыми, уменьшите Spectral NR.
+
+Если в паузах слышны наушники, в **Динамика → Noise Gate → Порог** поднимайте порог по 2 дБ, например с −38 до −36 дБ. Если пропадают тихие слоги, снизьте порог. Громкая чужая речь, которая попала в микрофон одновременно с вашим голосом, может остаться слышна. Убавьте громкость наушников и подвиньте микрофон ближе. Пресеты обрабатывают только вход микрофона.
+
+За ориентир для двух пресетов **Союз 017** взят [«Союз 017 Лампа»](https://soyuzmicrophones.com/017-series). У обоих вариантов общая модель с лёгкой асимметричной сатурацией. Коррекция, дистанция, усиление и динамика настроены отдельно для каждого входа. Sonora предлагает подходящий вариант, если распознала устройство и в профиле ещё нет активного пресета. Выбор другой карточки не переключает микрофон.
 
 | Микрофон | Как говорить | Срез баса | Усиление | Компрессор | Атака / отпускание | Деэссер до |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -84,9 +92,9 @@ Sonora обрабатывает голос в реальном времени. �
 
 Начните с обычной громкости. Подстройте усиление на самом микрофоне так, чтобы пики громкой речи на индикаторе входа были примерно от −18 до −12 дБFS. Оба пресета используют мягкое колено компрессора 8 дБ, компенсацию +4 дБ и лимитер −1 дБFS. Эти значения служат отправной точкой для речи. Итоговый тембр зависит от голоса, комнаты и положения микрофона.
 
-У каждой модели есть переключатель **Очень громкий**. Усиление составляет +30 дБ, Boost 180%, компрессия 6:1, лимитер −1 дБFS. Фоновый звук тоже усиливается. Перед применением уменьшите громкость наушников. При включённом мониторинге Sonora запросит подтверждение громкого режима.
+У шести тембров без шумоподавления есть переключатель **Очень громкий**. Усиление составляет +30 дБ, Boost 180%, компрессия 6:1, лимитер −1 дБFS. Фоновый звук тоже усиливается. Перед применением уменьшите громкость наушников. При включённом мониторинге Sonora запросит подтверждение громкого режима.
 
-Все варианты отключают Spectral NR, гейт, De-Hum и обработку VST. Состав VST сохраняется. Sonora меняет порядок обработки, оставляя выбранные устройства, режим WASAPI, частоту, мониторинг, Mute и RGB без изменений. Тембры приблизительно воспроизводят характер микрофонов.
+Только два варианта **Студия** включают Spectral NR, гейт и De-Hum. Все пресеты отключают обработку VST и сохраняют состав VST. Sonora меняет порядок обработки, оставляя выбранные устройства, режим WASAPI, частоту, мониторинг, Mute и RGB без изменений. Тембры приблизительно воспроизводят характер микрофонов.
 
 **Вернуть свой звук** восстанавливает обработку и порядок модулей до первого пресета в серии. Копия хранится отдельно для каждого микрофона в файле `*.before-preset.json` рядом с профилем. Она доступна после перезапуска. Если отредактировать тембр вручную и затем применить новый пресет, Sonora сохранит изменённое звучание как новую точку возврата.
 
@@ -123,6 +131,8 @@ Sonora обрабатывает голос в реальном времени. �
 
 ### Сборка и тестирование
 
+Для сборки нужны файлы `models/FIFINE_AM8.glb` и `models/HyperX_QuadCast_2.glb`. Проект встраивает их вместе с текстурами в `Core.Graphics.dll`. Рядом с готовой программой отдельная папка моделей не нужна. Флаг `--models` у тестового приложения проверяет сцены в DirectX без открытия микрофона и сохраняет снимки в `artifacts`.
+
 Установите .NET SDK 8 x64. Выполните в PowerShell из корня проекта.
 
 ```powershell
@@ -130,12 +140,12 @@ dotnet restore Sonora.sln --locked-mode
 dotnet build Sonora.sln -c Release --no-restore -warnaserror
 dotnet run --project Tests -c Release --no-build
 dotnet run --project UI.WPF -c Release --no-build
-dotnet publish UI.WPF -c Release -r win-x64 --self-contained true -o artifacts/Sonora-1.4.0-win-x64 -p:DebugType=None -p:DebugSymbols=false
+dotnet publish UI.WPF -c Release -r win-x64 --self-contained true -o artifacts/Sonora-1.5.0-win-x64 -p:DebugType=None -p:DebugSymbols=false
 ```
 
 Для создания установщика выполните `ISCC.exe build\Sonora.iss` из Inno Setup 6.7.3 после публикации. Шаблон проверки для GitHub Actions находится в `build/windows-ci.yml`. Чтобы включить его, поместите файл в `.github/workflows/`.
 
-Для официального выпуска на машине издателя с ключом Windows CNG выполните в PowerShell 7 `./build/Sign-Update.ps1 -Version 1.4.0`, затем `dotnet run --project Tests -c Release --no-build -- --verify-setup`. Выложите установщик и соответствующий файл `.exe.sig` в GitHub Releases под тегом `v1.4.0`. Для следующих версий замените номер во всех командах. Это отдельная подпись механизма обновления. Установщик не имеет подписи Windows Authenticode. Закрытый ключ хранится у издателя. Для независимого форка смените репозиторий и открытый ключ в `ReleaseClient.cs` и имя ключа в скрипте перед созданием своего ключа через `-CreateKey`. Для смены ключа у существующих клиентов потребуется переходная версия, подписанная прежним ключом, или ручная установка.
+Для официального выпуска на машине издателя с ключом Windows CNG выполните в PowerShell 7 `./build/Sign-Update.ps1 -Version 1.5.0`, затем `dotnet run --project Tests -c Release --no-build -- --verify-setup`. Выложите установщик и соответствующий файл `.exe.sig` в GitHub Releases под тегом `v1.5.0`. Для следующих версий замените номер во всех командах. Это отдельная подпись механизма обновления. Установщик не имеет подписи Windows Authenticode. Закрытый ключ хранится у издателя. Для независимого форка смените репозиторий и открытый ключ в `ReleaseClient.cs` и имя ключа в скрипте перед созданием своего ключа через `-CreateKey`. Для смены ключа у существующих клиентов потребуется переходная версия, подписанная прежним ключом, или ручная установка.
 
 Тест `--exclusive-cable` передаёт нулевые буферы в свободный VB-CABLE. На Windows сборки 20348 и новее `--check-isolation` сравнивает [захват звука тестового процесса](https://learn.microsoft.com/en-us/samples/microsoft/windows-classic-samples/applicationloopbackaudio-sample/) через общий микшер и в режиме изоляции. Тест использует небольшую постоянную цифровую метку без открытия микрофона. После публикации `--verify-release` проверяет загрузку из GitHub без запуска загруженного файла.
 
@@ -173,7 +183,7 @@ Use the setup option or extract the FIFINE zip into `%APPDATA%\HotSpot\StreamDoc
 
 ### Processing and profiles
 
-In **Пресеты**, select a microphone voicing, optionally enable **Очень громкий** for extra gain, then click **Применить**. The last entry is a loud profile without microphone modeling. All thirteen variants bypass spectral denoising, the gate, hum removal and VST processing while retaining the rack. They preserve device selections, mute, monitoring, rate and lighting. Lower headphone volume before trying loud mode. **Вернуть свой звук** restores the original sound and module order from a per-input backup, including after a restart.
+In **Пресеты**, select a voicing and click **Применить**. The two **Студия** profiles for condenser and dynamic microphones enable hum removal, spectral noise reduction and gating before gain. Raise the Noise Gate threshold in **Динамика** if headphone bleed opens the gate during pauses. Lower it if quiet words get cut off. Loud sounds overlapping speech can remain audible. The other thirteen variants bypass noise suppression. Lower headphone volume before trying **Очень громкий**. All presets bypass VST processing while retaining the rack, device selections, mute, monitoring, rate and lighting. **Вернуть свой звук** restores the original sound and module order from a per-input backup, including after a restart.
 
 The two **Союз 017** presets take inspiration from the 017 TUBE. Each uses its own source compensation, EQ, gain, de-essing and compression. Start with normal gain. Speak slightly off-axis into the end of the FIFINE AM8 from 8–12 cm away. For HyperX QuadCast 2 select cardioid and speak into the front from 15–20 cm away.
 

@@ -12,7 +12,7 @@ public sealed class Processor
         public readonly Biquad[] Eq, Mic, Hum;
         public readonly Biquad Ess;
         public readonly double GateOpen, GateClose, CompOpen, CompClose, Level, DeEssThreshold, PeakRelease;
-        public readonly float Gain, Limit;
+        public readonly float Gain, Limit, QuietPeak;
         public Plan(Profile p)
         {
             p.Validate();
@@ -26,6 +26,10 @@ public sealed class Processor
             Gain = (float)(Linear(p.Gain) * p.Boost / 100);
             Limit = (float)Linear(p.Ceiling);
             GateOpen = Smooth(p.GateAttack); GateClose = Smooth(p.GateRelease); Level = Linear(p.Gate);
+            // Only adjacent stages share the same signal level for estimating room noise.
+            int nr = Array.IndexOf(Active, Stage.Denoise);
+            if (nr >= 0 && nr + 1 < Active.Length && Active[nr + 1] == Stage.Gate)
+                QuietPeak = Math.Min(0.02f, (float)Level * 0.85f);
             CompOpen = Smooth(p.Attack); CompClose = Smooth(p.Release);
             DeEssThreshold = Linear(p.Sibilance); PeakRelease = Smooth(60);
         }
@@ -67,7 +71,7 @@ public sealed class Processor
             switch (stage)
             {
                 case Stage.Preamp: Multiply(samples, c.Gain); break;
-                case Stage.Denoise: noise.Process(samples, (float)p.Reduction / 100); break;
+                case Stage.Denoise: noise.Process(samples, (float)p.Reduction / 100, c.QuietPeak); break;
                 case Stage.Vst: effects?.Process(samples); Sanitize(samples); break;
                 case Stage.Gate:
                     foreach (ref var x in samples)

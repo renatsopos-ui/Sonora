@@ -32,6 +32,10 @@
      <Setter Property="Stroke" Value="#78DBEF"/>
      <Setter Property="Data" Value="M5 4 Q2 4 2 7 V13 Q2 16 5 16 H16 Q19 16 19 13 V7 Q19 4 16 4 Z M7 4 V16 M10 4 V16 M19 8 H22 V12 H19 M4 18 Q4 21 7 21 H16 Q19 21 19 18 M11 21 V24"/>
     </DataTrigger>
+    <DataTrigger Binding="{Binding Clean}" Value="True">
+     <Setter Property="Stroke" Value="{StaticResource Mint}"/>
+     <Setter Property="Data" Value="M2 5 L12 1 L22 5 V11 Q22 19 12 24 Q2 19 2 11 Z M6 13 V11 M9 15 V9 M12 18 V6 M15 15 V9 M18 13 V11"/>
+    </DataTrigger>
     <DataTrigger Binding="{Binding OnlyLoud}" Value="True">
      <Setter Property="Stroke" Value="#FFC47B"/>
      <Setter Property="Data" Value="M2 14 V10 M7 19 V5 M12 23 V1 M17 18 V6 M22 15 V9"/>
@@ -41,7 +45,7 @@
  </UserControl.Resources>
  <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
   <Grid MinHeight="{Binding ViewportHeight, ElementName=Scroller}">
-   <Grid.ColumnDefinitions><ColumnDefinition Width="0.85*" MinWidth="268"/><ColumnDefinition Width="1.65*"/></Grid.ColumnDefinitions>
+   <Grid.ColumnDefinitions><ColumnDefinition Width="0.85*" MinWidth="278"/><ColumnDefinition Width="1.65*"/></Grid.ColumnDefinitions>
    <Border Style="{StaticResource Panel}" Margin="0,0,12,12" Padding="12">
     <DockPanel>
      <TextBlock DockPanel.Dock="Top" Text="ВАРИАНТЫ ЗВУЧАНИЯ" Style="{StaticResource Small}" Margin="10,6,0,12"/>
@@ -56,17 +60,17 @@
               AutomationProperties.Name="Варианты звучания">
       <ListBox.ItemContainerStyle>
        <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
-        <Setter Property="Padding" Value="8,7"/>
+        <Setter Property="Padding" Value="8,3"/>
        </Style>
       </ListBox.ItemContainerStyle>
       <ListBox.ItemTemplate>
        <DataTemplate>
-        <Grid MinHeight="40">
+        <Grid MinHeight="36">
          <Grid.ColumnDefinitions><ColumnDefinition Width="32"/><ColumnDefinition/></Grid.ColumnDefinitions>
          <Path Style="{StaticResource PresetIcon}" Width="26" Height="27" HorizontalAlignment="Left" VerticalAlignment="Center"/>
          <StackPanel Grid.Column="1" VerticalAlignment="Center">
           <TextBlock Text="{Binding Name}" FontSize="13" Foreground="{StaticResource Ink}" FontWeight="Bold" TextWrapping="Wrap"/>
-          <TextBlock Text="{Binding Character}" Style="{StaticResource Small}" Margin="0,5,0,0"/>
+          <TextBlock Text="{Binding Character}" Style="{StaticResource Small}" Margin="0,2,0,0"/>
          </StackPanel>
         </Grid>
        </DataTemplate>
@@ -81,7 +85,7 @@
      </Grid.RowDefinitions>
      <StackPanel>
       <DockPanel>
-       <TextBlock DockPanel.Dock="Right" Text="БЕЗ ШУМОПОДАВЛЕНИЯ" FontSize="11" Foreground="{StaticResource Mint}" Margin="8,0,0,0"/>
+       <TextBlock DockPanel.Dock="Right" Text="{Binding NoiseLabel}" FontSize="11" Foreground="{StaticResource Mint}" Margin="8,0,0,0"/>
        <TextBlock Text="{Binding SelectedVoice.Name}" FontSize="19" FontWeight="Bold" TextWrapping="Wrap"/>
       </DockPanel>
       <TextBlock Text="{Binding SelectedVoice.Description}" Foreground="{StaticResource Hint}" TextWrapping="Wrap" LineHeight="19" Margin="0,8,0,10"/>
@@ -105,13 +109,26 @@
        </UniformGrid>
       </Border>
       <CheckBox x:Name="LoudToggle" Content="Очень громкий" IsChecked="{Binding VeryLoud}"
-                IsEnabled="{Binding AllowLoudToggle}" FontWeight="Bold" Foreground="#FFC47B" Margin="0,0,0,6"/>
-      <TextBlock Text="{Binding LoudNote}" Style="{StaticResource Small}" TextWrapping="Wrap" LineHeight="16"/>
+                IsEnabled="{Binding AllowLoudToggle}" FontWeight="Bold" Foreground="#FFC47B" Margin="0,0,0,6">
+       <CheckBox.Style>
+        <Style TargetType="CheckBox" BasedOn="{StaticResource {x:Type CheckBox}}">
+         <Style.Triggers>
+          <DataTrigger Binding="{Binding SelectedVoice.Clean}" Value="True"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+         </Style.Triggers>
+        </Style>
+       </CheckBox.Style>
+      </CheckBox>
+      <TextBlock Visibility="{Binding SelectedVoice.Clean, Converter={StaticResource Visible}}"
+                 Foreground="{StaticResource Mint}" FontWeight="Bold" Margin="0,0,0,6">
+       <Run Text="{Binding VoicePreview.Reduction,Mode=OneWay,StringFormat=Spectral NR {0}%}"/>
+       <Run Text="{Binding VoicePreview.Gate,Mode=OneWay,StringFormat=  ·  Noise Gate {0} дБ}"/>
+      </TextBlock>
+      <TextBlock Text="{Binding VoiceNote}" Style="{StaticResource Small}" TextWrapping="Wrap" LineHeight="16"/>
       <DockPanel Margin="0,17,0,0">
        <Button DockPanel.Dock="Right" x:Name="ApplyVoice" Content="{Binding ApplyLabel}" Width="146" Padding="10,12"
                Style="{StaticResource Primary}" Margin="12,0,0,0" Command="{Binding Action}" CommandParameter="applyVoice"
                IsEnabled="{Binding CanApplyVoice}" VerticalAlignment="Center"/>
-       <TextBlock Text="Кнопка «Применить» изменит звук и отключит гейт, Spectral NR, De-Hum и VST."
+       <TextBlock Text="{Binding ApplyNote}"
                   Style="{StaticResource Small}" TextWrapping="Wrap" LineHeight="16"/>
       </DockPanel>
      </StackPanel>

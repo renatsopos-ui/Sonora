@@ -7,5 +7,7 @@
     <ProjectReference Include="../Core.Audio/Core.Audio.csproj" />
     <ProjectReference Include="../Core.Hardware/Core.Hardware.csproj" />
     <PackageReference Include="HelixToolkit.Wpf.SharpDX" Version="3.1.2" />
+    <EmbeddedResource Include="../models/FIFINE_AM8.glb;../models/HyperX_QuadCast_2.glb"
+                      LogicalName="Microphones.%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

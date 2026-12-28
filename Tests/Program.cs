@@ -48,7 +48,7 @@ static partial class Program
                     foreach (var rate in new[] { 48000, 44100 })
                         Console.WriteLine(LiveEngine.Probe(input.Id, devices.Outputs.FirstOrDefault()?.Id, rate));
             }
-            if (args.Contains("--ui")) Windows();
+            if (args.Contains("--ui") || args.Contains("--models")) Windows(args.Contains("--models") && !args.Contains("--ui"));
             Console.WriteLine($"PASS · {checks} checks");
             return 0;
         }
@@ -229,7 +229,7 @@ static partial class Program
         var encoder = new PngBitmapEncoder(); encoder.Frames.Add(BitmapFrame.Create(target));
         using var output = File.Create(Path.Combine("artifacts", name + ".png")); encoder.Save(output);
     }
-    static void Windows()
+    static void Windows(bool modelsOnly)
     {
         Directory.CreateDirectory("artifacts");
         var app = new App(); app.InitializeComponent();
@@ -242,6 +242,7 @@ static partial class Program
         {
             try
             {
+                if (modelsOnly) { await CheckModels(); return; }
                 string home = Path.GetFullPath(Path.Combine("artifacts", "test-profiles", Guid.NewGuid().ToString("N")));
                 var window = new MainWindow(false, home) { ShowInTaskbar = false };
                 window.Show();
@@ -305,30 +306,7 @@ static partial class Program
                     && restored.Input?.Id == vm.Input?.Id && !restored.Overlay, "Restart preferences");
                 await VerifyVoiceButtons(second, restored, home);
                 second.Quit();
-                using var scene = new StudioScene(Microphone.Studio);
-                var sample = new Window { Width = 560, Height = 480, Content = scene.View, ShowInTaskbar = false };
-                sample.Show();
-                await Task.Delay(350);
-                var camera = scene.View.Camera;
-                var restoreView = scene.ResetCamera();
-                Check(scene.View.Camera != camera, "Restore studio view");
-                restoreView();
-                Check(scene.View.Camera == camera, "Undo studio view reset");
-                for (int pass = 0; pass < 5; pass++)
-                {
-                    int start = Handles();
-                    foreach (var type in Enum.GetValues<Microphone>())
-                    {
-                        scene.Select(type);
-                        scene.Update(Lighting.Rainbow, false, 0.2f, []);
-                        await Task.Delay(pass == 0 ? 380 : 100);
-                        Check(scene.View.RenderException == null, "DX error " + scene.View.RenderException);
-                        if (pass == 0) Capture(sample, type.ToString());
-                    }
-                    await Task.Delay(200);
-                    Console.WriteLine($"DX handle delta after 4 scenes (pass {pass}) {Handles() - start}");
-                }
-                sample.Content = null; sample.Close();
+                await CheckModels();
                 PresentationTraceSources.DataBindingSource.Flush();
                 Check(trace.ToString().Length == 0, trace.ToString());
             }
@@ -337,5 +315,73 @@ static partial class Program
         };
         app.Run();
         if (error != null) throw new Exception("WPF verification", error);
+    }
+
+    static async Task CheckModels()
+    {
+        using var scene = new StudioScene(Microphone.Studio);
+        var sample = new Window { Width = 560, Height = 480, Content = scene.View, ShowInTaskbar = false };
+        sample.Show();
+        await Task.Delay(350);
+        var camera = scene.View.Camera;
+        var restoreView = scene.ResetCamera();
+        Check(scene.View.Camera != camera, "Restore studio view");
+        restoreView();
+        Check(scene.View.Camera == camera, "Undo studio view reset");
+        for (int pass = 0; pass < 5; pass++)
+        {
+            int start = Handles();
+            foreach (var type in Enum.GetValues<Microphone>())
+            {
+                scene.Select(type);
+                if (type is Microphone.FifineAM8 or Microphone.QuadCast2)
+                    VerifyModel(scene, type);
+                scene.Update(pass == 0 ? Lighting.Static : Lighting.Rainbow, false, 0.2f, []);
+                await Task.Delay(pass == 0 ? 650 : 100);
+                Check(scene.View.RenderException == null, "DX error " + scene.View.RenderException);
+                if (pass == 0) Capture(sample, type.ToString());
+                if (pass == 0 && type is (Microphone.FifineAM8 or Microphone.QuadCast2))
+                {
+                    var original = scene.View.Camera;
+                    scene.View.Camera = new HelixToolkit.Wpf.SharpDX.PerspectiveCamera
+                    {
+                        Position = new(-5.4, 3.8, -5.3), LookDirection = new(5.4, -3.8, 5.3),
+                        UpDirection = new(0, 1, 0), FieldOfView = 36
+                    };
+                    scene.Update(Lighting.VU, false, 1, []);
+                    await Task.Delay(350);
+                    Capture(sample, type + "-angle");
+                    scene.View.Camera = original;
+                    scene.Update(Lighting.Static, true, 0, []);
+                    await Task.Delay(300);
+                    Capture(sample, type + "-mute");
+                }
+            }
+            await Task.Delay(200);
+            Console.WriteLine($"DX handle delta after 4 scenes (pass {pass}) {Handles() - start}");
+        }
+        sample.Content = null; sample.Close();
+    }
+
+    static void VerifyModel(StudioScene scene, Microphone type)
+    {
+        var meshes = scene.View.Items.OfType<HelixToolkit.Wpf.SharpDX.MeshGeometryModel3D>().ToArray();
+        var materials = meshes.Select(m => (HelixToolkit.Wpf.SharpDX.PBRMaterial)m.Material!).ToArray();
+        bool am8 = type == Microphone.FifineAM8;
+        Check(!scene.View.Items.OfType<HelixToolkit.Wpf.SharpDX.PostEffectBloom>().Single().IsRendering,
+            "Disable bloom on detailed microphone materials");
+        Check(meshes.Length == 16 && meshes.Sum(m => m.Geometry!.Indices!.Count) == 3 * (am8 ? 211480 : 606437), "GLB triangle count");
+        Check(materials.Count(m => m.NormalMap != null) == 2 && materials.Count(m => m.EmissiveMap != null) == 1
+            && materials.Count(m => m.AlbedoMap != null) == (am8 ? 1 : 0), "GLB texture bindings");
+        var led = materials.Single(m => m.EmissiveMap != null);
+        scene.Update(Lighting.Static, false, 0, []);
+        var lit = led.EmissiveColor;
+        Check(lit.Red is > 0 and < 1 && (am8 ? lit.Blue == lit.Red : lit.Blue < 0.1), "Original diffuser colors");
+        scene.Update(Lighting.Static, true, 1, []);
+        Check(led.EmissiveColor.Red == 0 && led.EmissiveColor.Blue == 0, "Mute switches off the diffuser");
+        scene.Update(Lighting.VU, false, 0.1f, []);
+        Check(led.EmissiveColor.Red > 0 && led.EmissiveColor.Red < lit.Red, "VU lighting");
+        scene.Update(Lighting.Spectrum, false, 1, [0f, 0f, 0f]);
+        Check(led.EmissiveColor.Red == lit.Red, "Spectrum at full scale");
     }
 }

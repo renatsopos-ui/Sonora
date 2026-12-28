@@ -1,9 +1,17 @@
 namespace Core.Audio.DSP.MicEmulation;
 
+public enum StudioVoice { None, Condenser, Dynamic }
+
 public sealed record VoicePreset(Target Microphone, string Name, string Character, string Description,
-    Source? TunedFor = null)
+    Source? TunedFor = null, StudioVoice Studio = StudioVoice.None)
 {
     public static IReadOnlyList<VoicePreset> Catalog { get; } = Array.AsReadOnly<VoicePreset>([
+        new(Target.U87Ai, "Студия · конденсаторный", "Для QuadCast 2 и других",
+            "На QuadCast 2 голос громче, с более плотным низом и мягким верхом. Выберите кардиоиду и говорите с 12–15 см в лицевую сторону, чуть под углом.",
+            Studio: StudioVoice.Condenser),
+        new(Target.Soyuz017Tube, "Студия · динамический", "Для AM8 и других",
+            "Плотный, тёплый голос. Для FIFINE AM8 добавлены бас и громкость. Говорите в торец с 7–10 см под небольшим углом.",
+            Studio: StudioVoice.Dynamic),
         new(Target.Soyuz017Tube, "Союз 017 · AM8", "Для FIFINE AM8",
             "Тёплый голос с ясными согласными и мягким верхом в стиле «Союз 017 Лампа». Говорите в торец AM8 с 8–12 см, чуть под углом.",
             Source.FifineAM8),
@@ -23,6 +31,7 @@ public sealed record VoicePreset(Target Microphone, string Name, string Characte
     ]);
 
     public bool OnlyLoud => Microphone == Target.Neutral;
+    public bool Clean => Studio != StudioVoice.None;
 
     public Profile Build(Profile current, bool loud)
     {
@@ -37,6 +46,52 @@ public sealed record VoicePreset(Target Microphone, string Name, string Characte
             Bypassed = [Stage.Hum, Stage.Denoise, Stage.Gate, Stage.Vst],
             Reduction = 0, Ceiling = -1
         };
+        if (Clean)
+        {
+            bool condenser = Studio == StudioVoice.Condenser;
+            bool tuned = (Studio, p.Model.Source) is (StudioVoice.Condenser, Source.QuadCast2)
+                or (StudioVoice.Dynamic, Source.FifineAM8);
+            // Keep the bass lift after the gate so low background sounds cannot trigger it.
+            p.Order = tuned
+                ? [Stage.Hum, Stage.Denoise, Stage.Gate, Stage.Equalizer, Stage.Modeling,
+                   Stage.Preamp, Stage.DeEsser, Stage.Compressor, Stage.Vst]
+                : [Stage.Hum, Stage.Equalizer, Stage.Denoise, Stage.Gate, Stage.Modeling,
+                   Stage.Preamp, Stage.DeEsser, Stage.Compressor, Stage.Vst];
+            p.Bypassed = [Stage.Vst];
+            p.Hum = current.Hum;
+            p.Reduction = condenser ? 82 : 72;
+            p.Gate = condenser ? -40 : -45;
+            p.GateAttack = 0.7;
+            p.Hold = 125;
+            p.GateRelease = 65;
+            p.Model.Distance = condenser ? 14 : 9;
+            p.Model.Mix = condenser ? 65 : 80;
+            p.Gain = condenser ? 6 : 10;
+            p.Makeup = 3;
+            p.Threshold = -19;
+            p.Ratio = condenser ? 2.4 : 2.7;
+            p.Knee = 8;
+            p.Attack = 10;
+            p.Release = 125;
+            p.Sibilance = condenser ? -25 : -23;
+            p.DeEss = condenser ? 7 : 5;
+            p.Eq[0] = new(Filter.HighPass, condenser ? 80 : 68, 0.707, 0);
+            p.Eq[1] = new(Filter.LowShelf, 130, 0.707, condenser ? 1 : -2);
+            p.Eq[3] = new(Filter.Bell, 330, 1, -1.8);
+            p.Eq[6] = new(Filter.Bell, 2400, 0.95, condenser ? 0.7 : 1.6);
+            p.Eq[7] = new(Filter.Bell, 6200, 1.3, condenser ? -1.8 : -0.8);
+            if (tuned)
+            {
+                p.Reduction = condenser ? 94 : 90;
+                p.Gate = condenser ? -38 : -41;
+                p.Hold = 110;
+                p.GateRelease = 50;
+                p.Eq[2] = new(Filter.Bell, 140, 1.1, condenser ? 3.2 : 2.8);
+                p.Eq[8] = new(Filter.HighShelf, 6500, 0.707, -3);
+                p.Makeup = condenser ? 4.5 : 5;
+            }
+            return p;
+        }
         switch (Microphone)
         {
             case Target.Soyuz017Tube:

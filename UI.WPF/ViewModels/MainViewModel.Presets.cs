@@ -8,7 +8,7 @@ public sealed partial class MainViewModel
 {
     string BeforePresetPath => Path.ChangeExtension(ProfilePath, ".before-preset.json");
     bool OnPresets => Page == (int)Section.Presets;
-    static readonly VoicePreset DefaultVoice = VoicePreset.Catalog.First(x => x.TunedFor == null);
+    static readonly VoicePreset DefaultVoice = VoicePreset.Catalog.First(x => x.TunedFor == null && !x.Clean);
     VoicePreset selectedVoice = DefaultVoice;
     bool loud;
     bool hasPreviousVoice;
@@ -25,10 +25,10 @@ public sealed partial class MainViewModel
         }
     }
 
-    public bool AllowLoudToggle => !SelectedVoice.OnlyLoud;
+    public bool AllowLoudToggle => !SelectedVoice.OnlyLoud && !SelectedVoice.Clean;
     public bool VeryLoud
     {
-        get => SelectedVoice.OnlyLoud || loud;
+        get => SelectedVoice.OnlyLoud || (AllowLoudToggle && loud);
         set
         {
             if (!AllowLoudToggle || value == loud) return;
@@ -43,25 +43,35 @@ public sealed partial class MainViewModel
     public bool VoiceApplied { get; private set; }
     public string ApplyLabel => VoiceApplied ? "Применено" : "Применить";
     public bool CanApplyVoice => ready && Idle && !VoiceApplied;
-    public string LoudNote => VeryLoud ? "Фон тоже станет громче. Сначала убавьте громкость наушников."
+    public string NoiseLabel => SelectedVoice.Clean ? "ШУМОПОДАВЛЕНИЕ" : "БЕЗ ШУМОПОДАВЛЕНИЯ";
+    public string ApplyNote => SelectedVoice.Clean
+        ? "Пресет включает Spectral NR, гейт и De-Hum. Обработка VST отключена."
+        : "Кнопка «Применить» изменит звук и отключит гейт, Spectral NR, De-Hum и VST.";
+    public string VoiceNote => SelectedVoice.Clean
+        ? "Если в паузах слышны наушники, повысьте порог в «Динамика → Noise Gate». Если пропадают тихие слова, снизьте его."
+        : VeryLoud ? "Фон тоже станет громче. Сначала убавьте громкость наушников."
         : "В режиме «Очень громкий» усиление составит +30 дБ, Boost — 180%.";
 
     VoicePreset? MatchVoice()
     {
-        var voice = VoicePresets.FirstOrDefault(x => x.Microphone == P.Model.Target &&
-            (x.TunedFor == null || x.TunedFor == P.Model.Source));
-        return voice != null && VoicePreset.SameSound(P, voice.Build(P, P.Boost > 100)) ? voice : null;
+        return VoicePresets.FirstOrDefault(x => x.Microphone == P.Model.Target &&
+            (x.TunedFor == null || x.TunedFor == P.Model.Source) &&
+            VoicePreset.SameSound(P, x.Build(P, P.Boost > 100)));
     }
 
     Source InputSource => SectionDefaults.InputSource(input?.Model);
-    public bool OtherMicrophone => SelectedVoice.TunedFor is Source source &&
-        InputSource != Source.Neutral && source != InputSource;
+    public bool OtherMicrophone => SelectedVoice.Studio switch
+    {
+        StudioVoice.Condenser => InputSource == Source.FifineAM8,
+        StudioVoice.Dynamic => InputSource is Source.QuadCast or Source.QuadCast2,
+        _ => SelectedVoice.TunedFor is Source source && InputSource != Source.Neutral && source != InputSource
+    };
 
     Profile BuildSelectedVoice(VoicePreset? active)
     {
         // A device-specific audition must not carry its correction over to a general preset.
         var current = P;
-        if (SelectedVoice.TunedFor == null && active?.TunedFor != null && InputSource != Source.Neutral)
+        if (SelectedVoice.Clean || (SelectedVoice.TunedFor == null && active?.TunedFor != null && InputSource != Source.Neutral))
             current = P with { Model = P.Model with { Source = InputSource } };
         return SelectedVoice.Build(current, VeryLoud);
     }
@@ -82,7 +92,8 @@ public sealed partial class MainViewModel
         VoiceApplied = VoicePreset.SameSound(P, VoicePreview);
         Notify(nameof(OtherMicrophone));
         Notify(nameof(VoicePreview)); Notify(nameof(CurrentVoice)); Notify(nameof(VoiceApplied));
-        Notify(nameof(ApplyLabel)); Notify(nameof(CanApplyVoice)); Notify(nameof(LoudNote)); Notify(nameof(CanReset));
+        Notify(nameof(ApplyLabel)); Notify(nameof(CanApplyVoice)); Notify(nameof(VoiceNote)); Notify(nameof(CanReset));
+        Notify(nameof(NoiseLabel)); Notify(nameof(ApplyNote));
     }
 
     void ApplyVoice()
@@ -98,9 +109,11 @@ public sealed partial class MainViewModel
         if (active == null || !File.Exists(BeforePresetPath))
             Presets.Write(BeforePresetPath, P with { Plugins = [] });
         hasPreviousVoice = true;
+        if (SelectedVoice.Clean) loud = false;
         P = next;
         Rebuild(true);
-        Status = CurrentVoice + " · без шумоподавления · лимитер −1 дБ";
+        Status = CurrentVoice + (SelectedVoice.Clean ? $" · шумоподавление {P.Reduction}% · гейт {P.Gate} дБ"
+            : " · без шумоподавления") + " · лимитер −1 дБ";
         SaveNow(false);
     }
 
